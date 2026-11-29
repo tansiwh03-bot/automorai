@@ -272,15 +272,87 @@ def page(p, others):
 <section class="sec"><div class="w"><div class="cta"><h2>{e(L['cta'])}</h2><p>{e(L['ctap'])}</p><a class="btn" href="/signup">{e(L['ctab'])}</a></div></div></section>
 <section class="sec" style="padding-top:0"><div class="w"><h2>{e(L['more'])}</h2><div class="chips"><a href="/">{e(L['home'])}</a>{links}</div></div></section>
 </main>
-<footer><div class="w"><div><b style="color:#fff">Automorai.</b> — {e(L['tag'])}</div><div>WhatsApp <a href="{WA}">01615-763484</a> · <a href="mailto:info@automorai.com">info@automorai.com</a> · <a href="/privacy">Privacy</a></div><div>© {L['yr']} Automorai · {e(L['loc'])}</div></div></footer>
+<footer><div class="w"><div><b style="color:#fff">Automorai.</b> — {e(L['tag'])}</div><div><a href="/blog">Blog</a> · WhatsApp <a href="{WA}">01615-763484</a> · <a href="mailto:info@automorai.com">info@automorai.com</a> · <a href="/privacy">Privacy</a></div><div>© {L['yr']} Automorai · {e(L['loc'])}</div></div></footer>
 </body></html>"""
+
+
+# ---------------- Blog (/blog, /blog/<slug>) — posts live in seo/blog_posts.py ----------------
+import sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from blog_posts import POSTS
+BN_DIG = str.maketrans('0123456789', '০১২৩৪৫৬৭৮৯')
+BN_MON = ['জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর']
+def bn_date(d): y, m, dd = d.split('-'); return f'{int(dd)} {BN_MON[int(m)-1]} {y}'.translate(BN_DIG)
+BLOG_CSS = """.art{max-width:760px;margin:0 auto;padding:34px 18px 10px}.art h1{margin-top:8px}.meta{color:var(--muted);font-size:.92rem;margin-bottom:18px}
+.art h2{font-size:1.45rem;margin:34px 0 10px}.art p,.art li{font-size:1.08rem;color:#1e293b}.art ul,.art ol{padding-left:22px}.art li{margin:6px 0}
+.tip{background:#f0fdfa;border-left:4px solid var(--teal);border-radius:10px;padding:14px 16px;font-weight:600;margin:24px 0}
+.cover{border-radius:18px;overflow:hidden;border:1px solid var(--line);margin:10px 0 6px;max-height:340px}.cover img{width:100%;height:340px;object-fit:cover;object-position:top}
+.rel{border:1px solid var(--line);border-radius:16px;padding:18px;margin:30px 0}.rel a{color:var(--teal);font-weight:600}
+.cards{display:grid;gap:16px}@media(min-width:760px){.cards{grid-template-columns:repeat(3,1fr)}}.card{border:1px solid var(--line);border-radius:18px;padding:18px;background:#fff;display:block}.card:hover{border-color:var(--teal)}.card h2{font-size:1.15rem;margin:6px 0}.card p{color:var(--muted);margin:0;font-size:.95rem}"""
+
+def shell(lang, title, desc, url, img, ld, body):
+    return f"""<!doctype html>
+<html lang="{lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{e(title)}</title><meta name="description" content="{e(desc)}"><link rel="canonical" href="{url}"><meta name="robots" content="index, follow, max-image-preview:large">
+<meta property="og:site_name" content="Automorai"><meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}"><meta property="og:url" content="{url}"><meta property="og:type" content="article"><meta property="og:locale" content="bn_BD"><meta property="og:image" content="{SITE}/showcase/{img}">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="{e(title)}"><meta name="twitter:description" content="{e(desc)}"><meta name="twitter:image" content="{SITE}/showcase/{img}">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="icon" href="/favicon.ico" sizes="any"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="theme-color" content="#0f766e">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>{STYLE}{BLOG_CSS}</style><script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script></head><body>
+<header class="nav"><div class="w"><a class="logo" href="/">Automorai<span>.</span></a><a class="btn bt bs" href="/signup">বিনামূল্যে শুরু</a></div></header>
+<main>{body}
+<section class="sec"><div class="w"><div class="cta"><h2>আজই নিজের অনলাইন দোকান খুলুন</h2><p>account খোলা আর দোকানের প্রিভিউ বিনামূল্যে। প্রশ্ন থাকলে WhatsApp-এ লিখুন।</p><a class="btn" href="/signup">বিনামূল্যে শুরু করুন</a></div></div></section>
+</main>
+<footer><div class="w"><div><b style="color:#fff">Automorai.</b> — আপনি ঘুমান, ব্যবসা চলুক।</div><div><a href="/blog">ব্লগ</a> · WhatsApp <a href="{WA}">01615-763484</a> · <a href="mailto:info@automorai.com">info@automorai.com</a> · <a href="/privacy">Privacy</a></div><div>© ২০২৬ Automorai · ঢাকা, বাংলাদেশ</div></div></footer>
+</body></html>"""
+
+def blocks(bs):
+    out = []
+    for k, v in bs:
+        if k == 'p': out.append(f'<p>{e(v)}</p>')
+        elif k == 'h2': out.append(f'<h2>{e(v)}</h2>')
+        elif k in ('ul', 'ol'): out.append(f'<{k}>' + ''.join(f'<li>{e(x)}</li>' for x in v) + f'</{k}>')
+        elif k == 'tip': out.append(f'<p class="tip">{e(v)}</p>')
+        else: raise ValueError(k)
+    return ''.join(out)
+
+ORG = {'@type': 'Organization', 'name': 'Automorai', 'url': SITE + '/', 'logo': {'@type': 'ImageObject', 'url': SITE + '/logo-512.png'}}
+def blog_post(b):
+    url = f'{SITE}/blog/{b["slug"]}'
+    ld = {'@context': 'https://schema.org', '@graph': [
+        {'@type': 'BlogPosting', 'headline': b['h1'], 'description': b['desc'], 'inLanguage': 'bn', 'url': url, 'mainEntityOfPage': url,
+         'datePublished': b['date'], 'dateModified': b.get('updated', b['date']), 'image': f'{SITE}/showcase/{b["img"]}',
+         'author': {'@type': 'Organization', 'name': 'Automorai টিম', 'url': SITE + '/'}, 'publisher': ORG},
+        {'@type': 'BreadcrumbList', 'itemListElement': [{'@type': 'ListItem', 'position': 1, 'name': 'Automorai', 'item': SITE + '/'},
+            {'@type': 'ListItem', 'position': 2, 'name': 'ব্লগ', 'item': SITE + '/blog'}, {'@type': 'ListItem', 'position': 3, 'name': b['kw'], 'item': url}]}]}
+    others = ''.join(f'<li><a href="/blog/{o["slug"]}">{e(o["h1"])}</a></li>' for o in POSTS if o['slug'] != b['slug'])
+    ru, rt = b['related']
+    body = f"""<article class="art"><nav class="crumb" aria-label="breadcrumb"><a href="/">Automorai</a> › <a href="/blog">ব্লগ</a></nav>
+<h1>{e(b['h1'])}</h1><div class="meta">Automorai টিম · <time datetime="{b['date']}">{bn_date(b['date'])}</time></div>
+<div class="cover"><img src="/showcase/{b['img']}" alt="{e(b['kw'])}" width="{IMG_SIZE[b['img']][0]}" height="{IMG_SIZE[b['img']][1]}" fetchpriority="high"></div>
+{blocks(b['body'])}
+<div class="rel">আরও জানুন: <a href="{ru}">{e(rt)} →</a></div>
+{f'<h2>আরও পড়ুন</h2><ul>{others}</ul>' if others else ''}</article>"""
+    return shell('bn', b['title'], b['desc'], url, b['img'], ld, body)
+
+def blog_index():
+    url = f'{SITE}/blog'
+    ps = sorted(POSTS, key=lambda x: x['date'], reverse=True)
+    ld = {'@context': 'https://schema.org', '@type': 'Blog', 'name': 'Automorai ব্লগ', 'url': url, 'inLanguage': 'bn', 'publisher': ORG,
+          'blogPost': [{'@type': 'BlogPosting', 'headline': b['h1'], 'url': f'{SITE}/blog/{b["slug"]}', 'datePublished': b['date']} for b in ps]}
+    cards = ''.join(f'<a class="card" href="/blog/{b["slug"]}"><small class="meta">{bn_date(b["date"])}</small><h2>{e(b["h1"])}</h2><p>{e(b["desc"])}</p></a>' for b in ps)
+    body = f'<section class="sec"><div class="w"><nav class="crumb"><a href="/">Automorai</a> › ব্লগ</nav><h1>অনলাইন ব্যবসার গাইড</h1><p class="lead">ফেসবুক পেজ, অনলাইন দোকান, পেমেন্ট, কুরিয়ার আর ফেক অর্ডার — বাংলাদেশের বিক্রেতাদের জন্য সহজ বাংলায়।</p><div class="cards">{cards}</div></div></section>'
+    return shell('bn', 'ব্লগ — অনলাইন ব্যবসার গাইড বাংলায় | Automorai', 'ফেসবুক পেজ থেকে অনলাইন দোকান, bKash/Nagad পেমেন্ট, কুরিয়ার আর ফেক অর্ডার কমানো — বাংলাদেশের অনলাইন বিক্রেতাদের জন্য সহজ বাংলা গাইড।', url, 'shop-desktop.jpg', ld, body)
 
 def main():
     for p in PAGES: p.setdefault("lang", "bn")
     for p in PAGES:
         with open(os.path.join(PUB, p['slug'] + '.html'), 'w') as f: f.write(page(p, PAGES))
+    os.makedirs(os.path.join(PUB, 'blog'), exist_ok=True)
+    with open(os.path.join(PUB, 'blog.html'), 'w') as f: f.write(blog_index())
+    for b in POSTS:
+        with open(os.path.join(PUB, 'blog', b['slug'] + '.html'), 'w') as f: f.write(blog_post(b))
     today = datetime.date.today().isoformat()
-    urls = [('', '1.0')] + [(p['slug'], '0.8') for p in PAGES]
+    urls = [('', '1.0')] + [(p['slug'], '0.8') for p in PAGES] + [('blog', '0.7')] + [('blog/' + b['slug'], '0.6') for b in POSTS]
     with open(os.path.join(PUB, 'sitemap.xml'), 'w') as f:
         f.write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n')
         for u, pr in urls: f.write(f'  <url><loc>{SITE}/{u}</loc><lastmod>{today}</lastmod><priority>{pr}</priority></url>\n')
@@ -289,8 +361,9 @@ def main():
     # NEVER add cleanUrls, and never mix "rewrites" with "routes" (2026-11-17 outage).
     vp = os.path.join(ROOT, 'vercel.json'); v = json.load(open(vp)); v.pop('cleanUrls', None); v.pop('rewrites', None)
     v['routes'] = [{'src': '/', 'dest': '/home-v12.html'}] + [{'src': f'/{p["slug"]}', 'dest': f'/{p["slug"]}.html'} for p in PAGES] \
+                  + [{'src': '/blog', 'dest': '/blog.html'}] + [{'src': f'/blog/{b["slug"]}', 'dest': f'/blog/{b["slug"]}.html'} for b in POSTS] \
                   + [{'handle': 'filesystem'}, {'src': '/.*', 'dest': '/index.html'}]
     with open(vp, 'w') as f: json.dump(v, f, indent=2); f.write('\n')
-    print(len(PAGES), 'pages')
+    print(len(PAGES), 'pages,', len(POSTS), 'posts')
 
 if __name__ == '__main__': main()

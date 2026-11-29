@@ -83,6 +83,22 @@
       "dest": "/ecommerce-website-cost-bangladesh.html"
     },
     {
+      "src": "/blog",
+      "dest": "/blog.html"
+    },
+    {
+      "src": "/blog/fake-order-komanor-upay",
+      "dest": "/blog/fake-order-komanor-upay.html"
+    },
+    {
+      "src": "/blog/website-e-bkash-nagad-payment",
+      "dest": "/blog/website-e-bkash-nagad-payment.html"
+    },
+    {
+      "src": "/blog/facebook-page-naki-website",
+      "dest": "/blog/facebook-page-naki-website.html"
+    },
+    {
       "handle": "filesystem"
     },
     {
