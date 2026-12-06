@@ -29,6 +29,9 @@ const NEW_ORDER_API = 'https://n8n2.kingpurefood.com/webhook/automorai/new-order
 const PRODUCTS_API = 'https://n8n2.kingpurefood.com/webhook/automorai/website-products';
 const SETTINGS_API = 'https://n8n2.kingpurefood.com/webhook/automorai/website-settings';
 const PIXEL_API = 'https://n8n2.kingpurefood.com/webhook/automorai/pixel';
+// Meta app used ONLY for "Connect with Facebook" (pixel). Config = Facebook Login for Business configuration id.
+const FB_PIXEL_APP_ID = '858736313952564';
+const FB_PIXEL_CONFIG_ID = '';
 const MY_PACKAGE_API = 'https://n8n2.kingpurefood.com/webhook/automorai/my-package';
 const COURIER_SETTINGS_API = 'https://n8n2.kingpurefood.com/webhook/automorai/courier-settings';
 const COURIER_PHONE_CHECK_API = 'https://n8n2.kingpurefood.com/webhook/automorai/courier/phone-check';
@@ -388,11 +391,16 @@ const Dashboard = () => {
   const [courierSaved, setCourierSaved] = useState(false);
   const [courierError, setCourierError] = useState('');
   // Automorai auto-pixel: stats + share with the owner's own Business Portfolio
-  const [pixelInfo, setPixelInfo] = useState<{ auto: boolean; pixel_id: string; days: number; shared_business?: string; stats: null | { page_views: number; product_views: number; add_to_cart: number; checkouts: number; purchases: number }; stats_error?: string } | null>(null);
+  const [pixelInfo, setPixelInfo] = useState<{ auto: boolean; pixel_id: string; days: number; shared_business?: string; source?: string; stats: null | { page_views: number; product_views: number; add_to_cart: number; checkouts: number; purchases: number }; stats_error?: string } | null>(null);
   const [pixelDays, setPixelDays] = useState(7);
   const [pixelBizId, setPixelBizId] = useState('');
   const [pixelShareBusy, setPixelShareBusy] = useState(false);
   const [pixelShareMsg, setPixelShareMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  // "Connect with Facebook": the owner logs in, picks an ad account, we use/create the pixel there
+  const [fbAccounts, setFbAccounts] = useState<{ id: string; name: string; status: number; pixels: { id: string; name: string }[] }[] | null>(null);
+  const [fbToken, setFbToken] = useState('');
+  const [fbBusy, setFbBusy] = useState(false);
+  const [fbMsg, setFbMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   // Current site_id (from websiteResult or localStorage)
   const [currentSiteId, setCurrentSiteId] = useState<string>(() => {
@@ -832,6 +840,60 @@ const Dashboard = () => {
       } else setPixelShareMsg({ ok: false, text: data.error || 'Could not share. Please try again.' });
     } catch { setPixelShareMsg({ ok: false, text: 'Connection error. Please try again.' }); }
     setPixelShareBusy(false);
+  };
+
+  const loadFbSdk = () => new Promise<any>((resolve, reject) => {
+    const w = window as any;
+    if (w.FB) return resolve(w.FB);
+    w.fbAsyncInit = () => { w.FB.init({ appId: FB_PIXEL_APP_ID, version: 'v21.0', xfbml: false, cookie: false }); resolve(w.FB); };
+    const s = document.createElement('script');
+    s.src = 'https://connect.facebook.net/en_US/sdk.js'; s.async = true;
+    s.onerror = () => reject(new Error('sdk'));
+    document.body.appendChild(s);
+  });
+
+  const handleFbConnect = async () => {
+    setFbMsg(null); setFbAccounts(null);
+    let FB: any;
+    try { FB = await loadFbSdk(); } catch { setFbMsg({ ok: false, text: 'Could not load Facebook. Turn off ad-blockers and try again.' }); return; }
+    const opts = FB_PIXEL_CONFIG_ID ? { config_id: FB_PIXEL_CONFIG_ID } : { scope: 'ads_management,ads_read' };
+    FB.login((resp: any) => {
+      const token = resp?.authResponse?.accessToken;
+      if (!token) { setFbMsg({ ok: false, text: 'Facebook login was cancelled.' }); return; }
+      setFbToken(token); setFbBusy(true);
+      (async () => {
+        try {
+          const res = await fetch(`${PIXEL_API}/fb-accounts`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json', ...(await getAuthHeader()) },
+            body: JSON.stringify({ business_slug: currentSiteId, fb_token: token }),
+          });
+          const data = await res.json();
+          if (!data.success) setFbMsg({ ok: false, text: data.error || 'Could not read your Facebook ad accounts.' });
+          else if (!data.accounts.length) setFbMsg({ ok: false, text: 'No ad account found in your Facebook. Create one in Meta Ads Manager (adsmanager.facebook.com), then connect again.' });
+          else setFbAccounts(data.accounts);
+        } catch { setFbMsg({ ok: false, text: 'Connection error. Please try again.' }); }
+        setFbBusy(false);
+      })();
+    }, opts);
+  };
+
+  const handleFbChoose = async (adAccountId: string, pixelId: string) => {
+    setFbBusy(true); setFbMsg(null);
+    try {
+      const shop = mySites.find(s => s.business_slug === currentSiteId)?.business_name || '';
+      const res = await fetch(`${PIXEL_API}/fb-connect`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', ...(await getAuthHeader()) },
+        body: JSON.stringify({ business_slug: currentSiteId, fb_token: fbToken, ad_account_id: adAccountId, pixel_id: pixelId, shop_name: shop }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setFbAccounts(null); setFbToken('');
+        setWebsiteSettings(prev => ({ ...prev, fb_pixel_id: data.pixel_id }));
+        setFbMsg({ ok: true, text: `${data.created ? 'New pixel created' : 'Pixel connected'} (ID ${data.pixel_id}). It now runs on your website — see the numbers in Facebook Events Manager.` });
+        loadPixelInfo(pixelDays);
+      } else setFbMsg({ ok: false, text: data.error || 'Could not connect the pixel.' });
+    } catch { setFbMsg({ ok: false, text: 'Connection error. Please try again.' }); }
+    setFbBusy(false);
   };
 
   const handleSettingsChange = (field: keyof WebsiteSettings, value: string) =>
@@ -2264,6 +2326,44 @@ const Dashboard = () => {
                           <p style={{ color: '#718096', fontSize: '0.78rem', margin: '0 0 12px' }}>
                             Paste only the ID. Your website then sends page views, product views, add-to-cart, checkout and purchases automatically. Works right after you save — no rebuild needed. Leave blank if you don't use it.
                           </p>
+                          {(FB_PIXEL_CONFIG_ID || new URLSearchParams(window.location.search).get('fbpixel') === '1') && (
+                            <div style={{ margin: '0 0 14px', padding: '14px', borderRadius: '12px', background: '#f5f9ff', border: '1px solid #dbe7fb' }}>
+                              <p style={{ fontWeight: 700, fontSize: '0.85rem', margin: '0 0 4px', color: '#1e3a5f' }}>Easiest: connect your Facebook</p>
+                              <p style={{ fontSize: '0.76rem', color: '#5a6b85', margin: '0 0 10px' }}>
+                                Log in with Facebook and pick your ad account. We use its pixel, or create one in YOUR account, and add it to your website. The pixel stays yours. We don't keep your Facebook login.
+                              </p>
+                              {pixelInfo?.source === 'owner' && <p style={{ fontSize: '0.76rem', color: '#16a34a', margin: '0 0 8px' }}>✅ Connected — your own pixel {pixelInfo.pixel_id} runs on your website.</p>}
+                              <button type="button" onClick={handleFbConnect} disabled={fbBusy}
+                                style={{ ...btnStyle('#1877f2', 'white'), width: 'auto', padding: '8px 16px', margin: 0 }}>
+                                {fbBusy ? '⏳ Please wait...' : (pixelInfo?.source === 'owner' ? 'Change Facebook pixel' : 'Connect with Facebook')}
+                              </button>
+                              {fbAccounts && (
+                                <div style={{ marginTop: '10px', display: 'grid', gap: '8px' }}>
+                                  <p style={{ fontSize: '0.78rem', fontWeight: 600, color: '#1e3a5f', margin: 0 }}>Choose the ad account you run ads from:</p>
+                                  {fbAccounts.map(a => (
+                                    <div key={a.id} style={{ background: 'white', border: '1px solid #e6eefb', borderRadius: '10px', padding: '10px' }}>
+                                      <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#1e3a5f' }}>{a.name} <span style={{ fontWeight: 400, color: '#8193ad' }}>({a.id.replace('act_', '')}){a.status !== 1 ? ' · not active' : ''}</span></div>
+                                      <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '6px' }}>
+                                        {a.pixels.map(p => (
+                                          <button key={p.id} type="button" disabled={fbBusy} onClick={() => handleFbChoose(a.id, p.id)}
+                                            style={{ ...btnStyle('#16a34a', 'white'), width: 'auto', padding: '6px 12px', margin: 0, fontSize: '0.75rem' }}>
+                                            Use pixel "{p.name || p.id}"
+                                          </button>
+                                        ))}
+                                        {!a.pixels.length && (
+                                          <button type="button" disabled={fbBusy} onClick={() => handleFbChoose(a.id, '')}
+                                            style={{ ...btnStyle('#2563eb', 'white'), width: 'auto', padding: '6px 12px', margin: 0, fontSize: '0.75rem' }}>
+                                            Create a new pixel here
+                                          </button>
+                                        )}
+                                      </div>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                              {fbMsg && <p style={{ fontSize: '0.76rem', color: fbMsg.ok ? '#16a34a' : '#c44d4d', margin: '8px 0 0' }}>{fbMsg.text}</p>}
+                            </div>
+                          )}
                           <FormField label="Meta (Facebook) Pixel ID">
                             <input type="text" inputMode="numeric" placeholder="e.g. 123456789012345" value={websiteSettings.fb_pixel_id}
                               onChange={e => handleSettingsChange('fb_pixel_id', e.target.value.replace(/[^0-9]/g, ''))} style={inputStyle} />
