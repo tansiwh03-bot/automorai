@@ -28,6 +28,7 @@ const ORDER_STATUS_API = 'https://n8n2.kingpurefood.com/webhook/automorai/websit
 const NEW_ORDER_API = 'https://n8n2.kingpurefood.com/webhook/automorai/new-order';
 const PRODUCTS_API = 'https://n8n2.kingpurefood.com/webhook/automorai/website-products';
 const SETTINGS_API = 'https://n8n2.kingpurefood.com/webhook/automorai/website-settings';
+const PIXEL_API = 'https://n8n2.kingpurefood.com/webhook/automorai/pixel';
 const MY_PACKAGE_API = 'https://n8n2.kingpurefood.com/webhook/automorai/my-package';
 const COURIER_SETTINGS_API = 'https://n8n2.kingpurefood.com/webhook/automorai/courier-settings';
 const COURIER_PHONE_CHECK_API = 'https://n8n2.kingpurefood.com/webhook/automorai/courier/phone-check';
@@ -386,6 +387,12 @@ const Dashboard = () => {
   const [courierSaving, setCourierSaving] = useState(false);
   const [courierSaved, setCourierSaved] = useState(false);
   const [courierError, setCourierError] = useState('');
+  // Automorai auto-pixel: stats + share with the owner's own Business Portfolio
+  const [pixelInfo, setPixelInfo] = useState<{ auto: boolean; pixel_id: string; days: number; shared_business?: string; stats: null | { page_views: number; product_views: number; add_to_cart: number; checkouts: number; purchases: number }; stats_error?: string } | null>(null);
+  const [pixelDays, setPixelDays] = useState(7);
+  const [pixelBizId, setPixelBizId] = useState('');
+  const [pixelShareBusy, setPixelShareBusy] = useState(false);
+  const [pixelShareMsg, setPixelShareMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   // Current site_id (from websiteResult or localStorage)
   const [currentSiteId, setCurrentSiteId] = useState<string>(() => {
@@ -793,6 +800,38 @@ const Dashboard = () => {
       }
     } catch {}
     setSettingsLoading(false);
+    loadPixelInfo(pixelDays);
+  };
+
+  const loadPixelInfo = async (days: number) => {
+    if (!currentSiteId) return;
+    try {
+      const res = await fetch(`${PIXEL_API}/info?business_slug=${encodeURIComponent(currentSiteId)}&days=${days}`, { headers: await getAuthHeader() });
+      const data = await res.json();
+      if (data && data.success) setPixelInfo(data);
+    } catch {}
+  };
+
+  const handleSharePixel = async () => {
+    setPixelShareMsg(null);
+    const id = pixelBizId.replace(/[^0-9]/g, '');
+    if (!/^[0-9]{6,25}$/.test(id)) { setPixelShareMsg({ ok: false, text: 'Enter your Business Portfolio ID (numbers only).' }); return; }
+    setPixelShareBusy(true);
+    try {
+      const res = await fetch(`${PIXEL_API}/share`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(await getAuthHeader()) },
+        body: JSON.stringify({ business_slug: currentSiteId, fb_business_id: id }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setPixelShareMsg({ ok: true, text: data.pending
+          ? 'Request sent. Open business.facebook.com → Settings → Requests and accept it, then add your ad account to this pixel.'
+          : 'Shared! Now in business.facebook.com → Settings → Datasets & pixels → this pixel → Connected assets, add your ad account.' });
+        setPixelInfo(p => p ? { ...p, shared_business: id } : p);
+      } else setPixelShareMsg({ ok: false, text: data.error || 'Could not share. Please try again.' });
+    } catch { setPixelShareMsg({ ok: false, text: 'Connection error. Please try again.' }); }
+    setPixelShareBusy(false);
   };
 
   const handleSettingsChange = (field: keyof WebsiteSettings, value: string) =>
@@ -2245,6 +2284,57 @@ const Dashboard = () => {
                             </p>
                           )}
                           <p style={{ fontSize: '0.76rem', color: '#718096', margin: '8px 0 0' }}>Tip: if you use GTM, add Pixel/GA4 inside GTM and leave those two fields blank, so events are not counted twice.</p>
+
+                          {pixelInfo?.auto && (
+                            <div style={{ marginTop: '14px', padding: '14px', borderRadius: '12px', background: '#f5f9ff', border: '1px solid #dbe7fb' }}>
+                              <p style={{ fontWeight: 700, fontSize: '0.85rem', margin: '0 0 4px', color: '#1e3a5f' }}>✅ Automorai made a Facebook Pixel for your shop</p>
+                              <p style={{ fontSize: '0.76rem', color: '#5a6b85', margin: '0 0 10px' }}>Pixel ID {pixelInfo.pixel_id}. It already runs on your website — you don't need to do anything.</p>
+
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: '0 0 8px' }}>
+                                <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#1e3a5f' }}>Your shop, last</span>
+                                <select value={pixelDays} onChange={e => { const d = parseInt(e.target.value); setPixelDays(d); loadPixelInfo(d); }}
+                                  style={{ ...inputStyle, width: 'auto', padding: '4px 8px', margin: 0 }}>
+                                  <option value={1}>1 day</option><option value={7}>7 days</option><option value={30}>30 days</option><option value={90}>90 days</option>
+                                </select>
+                              </div>
+                              {pixelInfo.stats ? (
+                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: '8px' }}>
+                                  {([
+                                    ['👀 Page visits', pixelInfo.stats.page_views],
+                                    ['🛍️ Product views', pixelInfo.stats.product_views],
+                                    ['🛒 Added to cart', pixelInfo.stats.add_to_cart],
+                                    ['📝 Started checkout', pixelInfo.stats.checkouts],
+                                    ['✅ Purchases', pixelInfo.stats.purchases],
+                                  ] as [string, number][]).map(([label, n]) => (
+                                    <div key={label} style={{ background: 'white', borderRadius: '10px', padding: '10px', border: '1px solid #e6eefb' }}>
+                                      <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#1e3a5f' }}>{n.toLocaleString()}</div>
+                                      <div style={{ fontSize: '0.72rem', color: '#5a6b85' }}>{label}</div>
+                                    </div>
+                                  ))}
+                                </div>
+                              ) : (
+                                <p style={{ fontSize: '0.76rem', color: '#8a6d1f', margin: 0 }}>{pixelInfo.stats_error || 'No numbers yet.'}</p>
+                              )}
+                              <p style={{ fontSize: '0.72rem', color: '#8193ad', margin: '6px 0 0' }}>Counted by Facebook. New numbers can take a few hours to appear.</p>
+
+                              <div style={{ marginTop: '14px', borderTop: '1px solid #dbe7fb', paddingTop: '12px' }}>
+                                <p style={{ fontWeight: 700, fontSize: '0.82rem', margin: '0 0 4px', color: '#1e3a5f' }}>Running Facebook ads? Use this pixel in your own ad account</p>
+                                <p style={{ fontSize: '0.75rem', color: '#5a6b85', margin: '0 0 8px' }}>
+                                  Enter your Business Portfolio ID (business.facebook.com → Settings → Business info). We share the pixel with your business — we get no access to your ad account or money.
+                                </p>
+                                {pixelInfo.shared_business && <p style={{ fontSize: '0.75rem', color: '#16a34a', margin: '0 0 8px' }}>Shared with business {pixelInfo.shared_business}.</p>}
+                                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                                  <input type="text" inputMode="numeric" placeholder="e.g. 1234567890123456" value={pixelBizId}
+                                    onChange={e => setPixelBizId(e.target.value.replace(/[^0-9]/g, ''))} style={{ ...inputStyle, flex: '1 1 180px', margin: 0 }} />
+                                  <button type="button" onClick={handleSharePixel} disabled={pixelShareBusy}
+                                    style={{ ...btnStyle('#2563eb', 'white'), width: 'auto', padding: '8px 16px', margin: 0 }}>
+                                    {pixelShareBusy ? '⏳ Sharing...' : 'Share pixel'}
+                                  </button>
+                                </div>
+                                {pixelShareMsg && <p style={{ fontSize: '0.76rem', color: pixelShareMsg.ok ? '#16a34a' : '#c44d4d', margin: '8px 0 0' }}>{pixelShareMsg.text}</p>}
+                              </div>
+                            </div>
+                          )}
                         </div>
 
                         {/* ── Shop Info (used by the chat assistant) ── */}
