@@ -416,6 +416,11 @@ const Dashboard = () => {
   // Settings are saved as ONE full object → never allow Save before this shop's settings really loaded (else blanks overwrite)
   const [settingsLoadedFor, setSettingsLoadedFor] = useState('');
   const [fbTester, setFbTester] = useState(false);
+  // preload the Facebook SDK when the Facebook Pixel tab opens, so the button can call FB.login immediately
+  useEffect(() => {
+    if (activeTab === 'marketing' && (FB_PIXEL_PUBLIC || fbTester || fbPixelBeta())) loadFbSdk().catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab, fbTester]);
   useEffect(() => {
     const em = (user?.email || '').trim().toLowerCase();
     if (!em || !window.crypto?.subtle) return;
@@ -891,7 +896,12 @@ const Dashboard = () => {
     setPixelShareBusy(false);
   };
 
-  const loadFbSdk = () => new Promise<any>((resolve, reject) => {
+  const loadFbSdk = (): Promise<any> => {
+    const w = window as any;
+    if (!w.__amrFbSdk) w.__amrFbSdk = loadFbSdkOnce().catch((e: any) => { w.__amrFbSdk = null; throw e; });
+    return w.__amrFbSdk;
+  };
+  const loadFbSdkOnce = () => new Promise<any>((resolve, reject) => {
     const w = window as any;
     if (w.FB) return resolve(w.FB);
     w.fbAsyncInit = () => { w.FB.init({ appId: FB_PIXEL_APP_ID, version: 'v21.0', xfbml: false, cookie: false }); resolve(w.FB); };
@@ -903,12 +913,20 @@ const Dashboard = () => {
 
   const handleFbConnect = async () => {
     setFbMsg(null); setFbAccounts(null);
-    let FB: any;
-    try { FB = await loadFbSdk(); } catch { setFbMsg({ ok: false, text: 'Could not load Facebook. Turn off ad-blockers and try again.' }); return; }
+    // FB.login must run inside the click (else the popup's answer can get lost) → SDK is preloaded when the tab opens
+    let FB: any = (window as any).FB;
+    if (!FB) {
+      try { FB = await loadFbSdk(); } catch { setFbMsg({ ok: false, text: 'Could not load Facebook. Turn off ad-blockers and try again.' }); return; }
+    }
     const opts = FB_PIXEL_CONFIG_ID ? { config_id: FB_PIXEL_CONFIG_ID } : { scope: 'ads_management,ads_read' };
+    setFbMsg({ ok: true, text: 'Waiting for Facebook… finish the steps in the Facebook window.' });
     FB.login((resp: any) => {
       const token = resp?.authResponse?.accessToken;
-      if (!token) { setFbMsg({ ok: false, text: 'Facebook login was cancelled.' }); return; }
+      if (!token) {
+        const why = resp?.authResponse?.code ? 'Facebook sent a code instead of a login' : `status: ${resp?.status || 'unknown'}`;
+        setFbMsg({ ok: false, text: `Facebook did not finish the login (${why}). Please click Connect with Facebook again.` });
+        return;
+      }
       setFbToken(token); setFbBusy(true);
       (async () => {
         try {
