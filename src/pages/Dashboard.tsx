@@ -937,7 +937,7 @@ const Dashboard = () => {
           const data = await res.json();
           if (!data.success) setFbMsg({ ok: false, text: data.error || 'Could not read your Facebook ad accounts.' });
           else if (!data.accounts.length) setFbMsg({ ok: false, text: 'No ad account found in your Facebook. Create one in Meta Ads Manager (adsmanager.facebook.com), then connect again.' });
-          else setFbAccounts(data.accounts);
+          else { setFbMsg(null); setFbAccounts(data.accounts); }
         } catch { setFbMsg({ ok: false, text: 'Connection error. Please try again.' }); }
         setFbBusy(false);
       })();
