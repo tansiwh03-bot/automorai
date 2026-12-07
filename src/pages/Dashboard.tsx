@@ -34,6 +34,15 @@ const FB_PIXEL_APP_ID = '858736313952564';
 const FB_PIXEL_CONFIG_ID = '2127147161259872';
 // Shown to everyone only after Meta App Review approves ads_management; until then test with /dashboard?fbpixel=1
 const FB_PIXEL_PUBLIC = false;
+// ?fbpixel=1 once → remembered in this browser (the param is lost when the login page redirects back)
+const fbPixelBeta = () => {
+  try {
+    const q = new URLSearchParams(window.location.search).get('fbpixel');
+    if (q === '1') localStorage.setItem('amr_fbpixel', '1');
+    if (q === '0') localStorage.removeItem('amr_fbpixel');
+    return localStorage.getItem('amr_fbpixel') === '1';
+  } catch { return new URLSearchParams(window.location.search).get('fbpixel') === '1'; }
+};
 const MY_PACKAGE_API = 'https://n8n2.kingpurefood.com/webhook/automorai/my-package';
 const COURIER_SETTINGS_API = 'https://n8n2.kingpurefood.com/webhook/automorai/courier-settings';
 const COURIER_PHONE_CHECK_API = 'https://n8n2.kingpurefood.com/webhook/automorai/courier/phone-check';
@@ -2097,7 +2106,7 @@ const Dashboard = () => {
                 </button>
                 <button onClick={() => setShowSettings(s => !s)}
                   style={{ width: '100%', padding: '10px', marginTop: '10px', background: 'transparent', color: '#718096', border: '1px solid #e4eaf3', borderRadius: '8px', cursor: 'pointer', fontSize: '0.88rem', fontWeight: 700 }}>
-                  ⚙️ Slider and Footer Settings {showSettings ? '▲' : '▼'}
+                  ⚙️ Store Settings (slider, footer, pixel, courier) {showSettings ? '▲' : '▼'}
                 </button>
                 {!isDraftSite && (
                   <button onClick={handleUpdateWebsite} disabled={websiteUpdating}
@@ -2328,7 +2337,7 @@ const Dashboard = () => {
                           <p style={{ color: '#718096', fontSize: '0.78rem', margin: '0 0 12px' }}>
                             Paste only the ID. Your website then sends page views, product views, add-to-cart, checkout and purchases automatically. Works right after you save — no rebuild needed. Leave blank if you don't use it.
                           </p>
-                          {(FB_PIXEL_PUBLIC || new URLSearchParams(window.location.search).get('fbpixel') === '1') && (
+                          {(FB_PIXEL_PUBLIC || fbPixelBeta()) && (
                             <div style={{ margin: '0 0 14px', padding: '14px', borderRadius: '12px', background: '#f5f9ff', border: '1px solid #dbe7fb' }}>
                               <p style={{ fontWeight: 700, fontSize: '0.85rem', margin: '0 0 4px', color: '#1e3a5f' }}>Easiest: connect your Facebook</p>
                               <p style={{ fontSize: '0.76rem', color: '#5a6b85', margin: '0 0 10px' }}>
