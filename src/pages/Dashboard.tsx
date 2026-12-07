@@ -310,7 +310,7 @@ function InstallAppButton() {
 
 const Dashboard = () => {
   const { user, logout } = useAuth();
-  const [activeTab, setActiveTab] = useState<'home' | 'inbox' | 'website' | 'builder' | 'products' | 'stock' | 'orders' | 'courier' | 'customers' | 'assistant' | 'marketing' | 'automations' | 'integrations' | 'settings' | 'billing' | 'reports'>('home');
+  const [activeTab, setActiveTab] = useState<'home' | 'inbox' | 'website' | 'builder' | 'products' | 'stock' | 'orders' | 'courier' | 'customers' | 'assistant' | 'marketing' | 'google' | 'automations' | 'integrations' | 'settings' | 'billing' | 'reports'>('home');
   const [aiMessages, setAiMessages] = useState<{ role: 'user' | 'ai'; text: string }[]>([]);
   const [aiInput, setAiInput] = useState('');
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -411,6 +411,8 @@ const Dashboard = () => {
   const [fbAccounts, setFbAccounts] = useState<{ id: string; name: string; status: number; pixels: { id: string; name: string }[] }[] | null>(null);
   const [fbToken, setFbToken] = useState('');
   const [fbBusy, setFbBusy] = useState(false);
+  // Settings are saved as ONE full object → never allow Save before this shop's settings really loaded (else blanks overwrite)
+  const [settingsLoadedFor, setSettingsLoadedFor] = useState('');
   const [fbMsg, setFbMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   // Current site_id (from websiteResult or localStorage)
@@ -580,9 +582,12 @@ const Dashboard = () => {
   }, [activeTab, currentSiteId]);
 
   useEffect(() => {
-    if (activeTab !== 'website' || !currentSiteId || !showSettings) return;
+    if (!currentSiteId) return;
+    const needs = (activeTab === 'website' && showSettings) || ['marketing', 'google', 'courier', 'settings'].includes(activeTab);
+    if (!needs || settingsLoadedFor === currentSiteId) return;
     loadWebsiteSettings();
     loadCourierSettings();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab, currentSiteId, showSettings]);
 
   useEffect(() => {
@@ -837,6 +842,7 @@ const Dashboard = () => {
           nav_menu: Array.isArray(data.settings.nav_menu) ? data.settings.nav_menu : [],
           custom_blocks: Array.isArray(data.settings.custom_blocks) ? data.settings.custom_blocks : [],
         });
+        setSettingsLoadedFor(currentSiteId);
       }
     } catch {}
     setSettingsLoading(false);
@@ -1033,7 +1039,7 @@ const Dashboard = () => {
   };
 
   const handleSaveSettings = async () => {
-    if (!currentSiteId) return;
+    if (!currentSiteId || settingsLoadedFor !== currentSiteId) return;
     setSettingsSaving(true); setSettingsSaved(false);
     try {
       const res = await fetch(`${SETTINGS_API}/save`, {
@@ -1240,8 +1246,7 @@ const Dashboard = () => {
     // Own website → self-serve IDs in Settings (applied live, no rebuild). No website yet → old request form.
     const handlePixelGAConnect  = () => {
       if (!currentSiteId) { window.location.href = '/connect-pixel-ga'; return; }
-      setActiveTab('website'); setShowSettings(true);
-      setTimeout(() => document.getElementById('amr-tracking')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 700);
+      setActiveTab('marketing');
     };
 
   const handleToggleChange = (type: 'comment' | 'messenger', value: boolean) => {
@@ -1435,7 +1440,8 @@ const Dashboard = () => {
     { key: 'courier' as const, label: 'Courier & Delivery', Icon: Truck, group: 'Main menu' },
     { key: 'customers' as const, label: 'Customers', Icon: Users, group: 'Main menu' },
     { key: 'reports' as const, label: 'Analytics', Icon: BarChart3, group: 'Main menu' },
-    { key: 'marketing' as const, label: 'Marketing & Pixel', Icon: Megaphone, group: 'Growth & tools' },
+    { key: 'marketing' as const, label: 'Facebook Pixel', Icon: Megaphone, group: 'Growth & tools' },
+    { key: 'google' as const, label: 'Google Analytics', Icon: BarChart3, group: 'Growth & tools' },
     { key: 'automations' as const, label: 'AI & Automations', Icon: Workflow, group: 'Growth & tools' },
     { key: 'assistant' as const, label: 'AI Assistant', Icon: Sparkles, group: 'Growth & tools' },
     { key: 'integrations' as const, label: 'Integrations', Icon: Plug, group: 'Growth & tools' },
@@ -2127,7 +2133,7 @@ const Dashboard = () => {
                 </button>
                 <button onClick={() => setShowSettings(s => !s)}
                   style={{ width: '100%', padding: '10px', marginTop: '10px', background: 'transparent', color: '#718096', border: '1px solid #e4eaf3', borderRadius: '8px', cursor: 'pointer', fontSize: '0.88rem', fontWeight: 700 }}>
-                  ⚙️ Store Settings (slider, footer, pixel, courier) {showSettings ? '▲' : '▼'}
+                  🎨 Website Design (logo, slider, menu, footer) {showSettings ? '▲' : '▼'}
                 </button>
                 {!isDraftSite && (
                   <button onClick={handleUpdateWebsite} disabled={websiteUpdating}
@@ -2256,240 +2262,6 @@ const Dashboard = () => {
                             style={{ ...inputStyle, height: '70px' }} placeholder="A short note about your shop..." />
                         </FormField>
 
-                        {/* ── Payment Methods ── */}
-                        <div style={{ marginBottom: '18px', paddingBottom: '18px', borderBottom: '1px solid #eef2f8' }}>
-                          <p style={{ color: '#38bdf8', fontWeight: 700, fontSize: '0.85rem', margin: '0 0 6px' }}>Payment Methods</p>
-                          <p style={{ color: '#718096', fontSize: '0.78rem', margin: '0 0 12px' }}>
-                            Customers can pay by Cash on Delivery, bKash, Nagad, or Bank Transfer. Fill in the numbers/details below for the ones you accept — leave blank to hide that option's details (customers can still select it, but will not see where to send money).
-                          </p>
-                          <FormField label="bKash Number">
-                            <input type="text" placeholder="e.g. 01712345678" value={websiteSettings.bkash_number}
-                              onChange={e => handleSettingsChange('bkash_number', e.target.value)} style={inputStyle} />
-                          </FormField>
-                          <FormField label="Nagad Number">
-                            <input type="text" placeholder="e.g. 01712345678" value={websiteSettings.nagad_number}
-                              onChange={e => handleSettingsChange('nagad_number', e.target.value)} style={inputStyle} />
-                          </FormField>
-                          <FormField label="Bank Details">
-                            <textarea value={websiteSettings.bank_details}
-                              onChange={e => handleSettingsChange('bank_details', e.target.value)}
-                              style={{ ...inputStyle, height: '60px' }} placeholder="Bank name, account number, account name..." />
-                          </FormField>
-                        </div>
-
-                        {/* ── Delivery Charge ── */}
-                        <div style={{ marginBottom: '18px', paddingBottom: '18px', borderBottom: '1px solid #eef2f8' }}>
-                          <p style={{ color: '#38bdf8', fontWeight: 700, fontSize: '0.85rem', margin: '0 0 6px' }}>Delivery Charge</p>
-                          <p style={{ color: '#718096', fontSize: '0.78rem', margin: '0 0 12px' }}>
-                            Customers pick Dhaka or Outside Dhaka at checkout and this charge is added to their total automatically. Defaults to ৳60 / ৳120 if left blank.
-                          </p>
-                          <div style={{ display: 'flex', gap: '12px' }}>
-                            <FormField label="Dhaka (৳)">
-                              <input type="number" placeholder="60" value={websiteSettings.delivery_charge_dhaka}
-                                onChange={e => handleSettingsChange('delivery_charge_dhaka', e.target.value)} style={inputStyle} />
-                            </FormField>
-                            <FormField label="Outside Dhaka (৳)">
-                              <input type="number" placeholder="120" value={websiteSettings.delivery_charge_outside}
-                                onChange={e => handleSettingsChange('delivery_charge_outside', e.target.value)} style={inputStyle} />
-                            </FormField>
-                          </div>
-                        </div>
-
-                        {/* ── Courier Integration ── */}
-                        <div style={{ marginBottom: '18px', paddingBottom: '18px', borderBottom: '1px solid #eef2f8' }}>
-                          <p style={{ color: '#38bdf8', fontWeight: 700, fontSize: '0.85rem', margin: '0 0 6px' }}>Courier Integration</p>
-                          <p style={{ color: '#718096', fontSize: '0.78rem', margin: '0 0 12px' }}>
-                            Connect your own Steadfast or Pathao courier account. Each business needs its own courier account (parcels are picked up from your own shop) — your keys are stored encrypted. Used to book parcels from Orders and to check a customer's delivery record next to each order.
-                          </p>
-                          <FormField label="Courier Provider">
-                            <select value={courierProvider} onChange={e => setCourierProvider(e.target.value as 'none' | 'steadfast' | 'pathao')} style={inputStyle}>
-                              <option value="none">Not connected</option>
-                              <option value="steadfast">Steadfast Courier</option>
-                              <option value="pathao">Pathao Courier</option>
-                            </select>
-                          </FormField>
-
-                          {courierProvider === 'steadfast' && (
-                            <>
-                              <FormField label={`Steadfast API Key${courierConfigured.steadfast ? ' (✓ saved — leave blank to keep)' : ''}`}>
-                                <input type="password" placeholder="API Key" value={courierForm.steadfast_api_key}
-                                  onChange={e => handleCourierFormChange('steadfast_api_key', e.target.value)} style={inputStyle} />
-                              </FormField>
-                              <FormField label="Steadfast Secret Key">
-                                <input type="password" placeholder="Secret Key" value={courierForm.steadfast_secret_key}
-                                  onChange={e => handleCourierFormChange('steadfast_secret_key', e.target.value)} style={inputStyle} />
-                              </FormField>
-                            </>
-                          )}
-
-                          {courierProvider === 'pathao' && (
-                            <>
-                              <FormField label={`Pathao Client ID${courierConfigured.pathao ? ' (✓ saved — leave blank to keep)' : ''}`}>
-                                <input type="password" placeholder="Client ID" value={courierForm.pathao_client_id}
-                                  onChange={e => handleCourierFormChange('pathao_client_id', e.target.value)} style={inputStyle} />
-                              </FormField>
-                              <FormField label="Pathao Client Secret">
-                                <input type="password" placeholder="Client Secret" value={courierForm.pathao_client_secret}
-                                  onChange={e => handleCourierFormChange('pathao_client_secret', e.target.value)} style={inputStyle} />
-                              </FormField>
-                              <FormField label="Pathao Username">
-                                <input type="text" placeholder="Merchant panel username/email" value={courierForm.pathao_username}
-                                  onChange={e => handleCourierFormChange('pathao_username', e.target.value)} style={inputStyle} />
-                              </FormField>
-                              <FormField label="Pathao Password">
-                                <input type="password" placeholder="Merchant panel password" value={courierForm.pathao_password}
-                                  onChange={e => handleCourierFormChange('pathao_password', e.target.value)} style={inputStyle} />
-                              </FormField>
-                            </>
-                          )}
-
-                          {courierProvider !== 'none' && (
-                            <button onClick={handleSaveCourierSettings} disabled={courierSaving}
-                              style={{ ...btnStyle(courierSaved ? '#16a879' : '#2563eb', courierSaved ? '#06070a' : 'white'), marginTop: '6px' }}>
-                              {courierSaving ? '⏳ Saving...' : courierSaved ? '✅ Saved!' : '💾 Save Courier Settings'}
-                            </button>
-                          )}
-                          {courierError && <p style={{ fontSize: '0.8rem', color: '#c44d4d', marginTop: '6px', textAlign: 'center' }}>{courierError}</p>}
-                        </div>
-
-                        {/* ── Marketing tracking (Meta Pixel / GA4 / GTM) ── */}
-                        <div id="amr-tracking" style={{ marginBottom: '18px', paddingBottom: '18px', borderBottom: '1px solid #eef2f8' }}>
-                          <p style={{ color: '#38bdf8', fontWeight: 700, fontSize: '0.85rem', margin: '0 0 6px' }}>Pixel &amp; Analytics</p>
-                          <p style={{ color: '#718096', fontSize: '0.78rem', margin: '0 0 12px' }}>
-                            Paste only the ID. Your website then sends page views, product views, add-to-cart, checkout and purchases automatically. Works right after you save — no rebuild needed. Leave blank if you don't use it.
-                          </p>
-                          {(FB_PIXEL_PUBLIC || fbPixelBeta()) && (
-                            <div style={{ margin: '0 0 14px', padding: '14px', borderRadius: '12px', background: '#f5f9ff', border: '1px solid #dbe7fb' }}>
-                              <p style={{ fontWeight: 700, fontSize: '0.85rem', margin: '0 0 4px', color: '#1e3a5f' }}>Easiest: connect your Facebook</p>
-                              <p style={{ fontSize: '0.76rem', color: '#5a6b85', margin: '0 0 10px' }}>
-                                Log in with Facebook and pick your ad account. We use its pixel, or create one in YOUR account, and add it to your website. The pixel stays yours. We don't keep your Facebook login.
-                              </p>
-                              {pixelInfo?.source === 'owner' && <p style={{ fontSize: '0.76rem', color: '#16a34a', margin: '0 0 8px' }}>✅ Connected — your own pixel {pixelInfo.pixel_id} runs on your website.</p>}
-                              <button type="button" onClick={handleFbConnect} disabled={fbBusy}
-                                style={{ ...btnStyle('#1877f2', 'white'), width: 'auto', padding: '8px 16px', margin: 0 }}>
-                                {fbBusy ? '⏳ Please wait...' : (pixelInfo?.source === 'owner' ? 'Change Facebook pixel' : 'Connect with Facebook')}
-                              </button>
-                              {fbAccounts && (
-                                <div style={{ marginTop: '10px', display: 'grid', gap: '8px' }}>
-                                  <p style={{ fontSize: '0.78rem', fontWeight: 600, color: '#1e3a5f', margin: 0 }}>Choose the ad account you run ads from:</p>
-                                  {fbAccounts.map(a => (
-                                    <div key={a.id} style={{ background: 'white', border: '1px solid #e6eefb', borderRadius: '10px', padding: '10px' }}>
-                                      <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#1e3a5f' }}>{a.name} <span style={{ fontWeight: 400, color: '#8193ad' }}>({a.id.replace('act_', '')}){a.status !== 1 ? ' · not active' : ''}</span></div>
-                                      <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '6px' }}>
-                                        {a.pixels.map(p => (
-                                          <button key={p.id} type="button" disabled={fbBusy} onClick={() => handleFbChoose(a.id, p.id)}
-                                            style={{ ...btnStyle('#16a34a', 'white'), width: 'auto', padding: '6px 12px', margin: 0, fontSize: '0.75rem' }}>
-                                            Use pixel "{p.name || p.id}"
-                                          </button>
-                                        ))}
-                                        {!a.pixels.length && (
-                                          <button type="button" disabled={fbBusy} onClick={() => handleFbChoose(a.id, '')}
-                                            style={{ ...btnStyle('#2563eb', 'white'), width: 'auto', padding: '6px 12px', margin: 0, fontSize: '0.75rem' }}>
-                                            Create a new pixel here
-                                          </button>
-                                        )}
-                                      </div>
-                                    </div>
-                                  ))}
-                                </div>
-                              )}
-                              {fbMsg && <p style={{ fontSize: '0.76rem', color: fbMsg.ok ? '#16a34a' : '#c44d4d', margin: '8px 0 0' }}>{fbMsg.text}</p>}
-                            </div>
-                          )}
-                          <FormField label="Meta (Facebook) Pixel ID">
-                            <input type="text" inputMode="numeric" placeholder="e.g. 123456789012345" value={websiteSettings.fb_pixel_id}
-                              onChange={e => handleSettingsChange('fb_pixel_id', e.target.value.replace(/[^0-9]/g, ''))} style={inputStyle} />
-                          </FormField>
-                          <FormField label="Google Analytics 4 Measurement ID">
-                            <input type="text" placeholder="e.g. G-AB12CD34EF" value={websiteSettings.ga_id}
-                              onChange={e => handleSettingsChange('ga_id', e.target.value.trim().toUpperCase())} style={inputStyle} />
-                          </FormField>
-                          <FormField label="Google Tag Manager Container ID">
-                            <input type="text" placeholder="e.g. GTM-AB12CD3" value={websiteSettings.gtm_id}
-                              onChange={e => handleSettingsChange('gtm_id', e.target.value.trim().toUpperCase())} style={inputStyle} />
-                          </FormField>
-                          {((websiteSettings.fb_pixel_id && !/^[0-9]{6,20}$/.test(websiteSettings.fb_pixel_id)) ||
-                            (websiteSettings.ga_id && !/^G-[A-Z0-9]{4,15}$/.test(websiteSettings.ga_id)) ||
-                            (websiteSettings.gtm_id && !/^GTM-[A-Z0-9]{4,12}$/.test(websiteSettings.gtm_id))) && (
-                            <p style={{ fontSize: '0.78rem', color: '#c44d4d', margin: '4px 0 0' }}>
-                              One of the IDs doesn't look right. Pixel ID = numbers only, GA4 starts with G-, GTM starts with GTM-. Wrong IDs are ignored.
-                            </p>
-                          )}
-                          <p style={{ fontSize: '0.76rem', color: '#718096', margin: '8px 0 0' }}>Tip: if you use GTM, add Pixel/GA4 inside GTM and leave those two fields blank, so events are not counted twice.</p>
-
-                          {pixelInfo?.auto && (
-                            <div style={{ marginTop: '14px', padding: '14px', borderRadius: '12px', background: '#f5f9ff', border: '1px solid #dbe7fb' }}>
-                              <p style={{ fontWeight: 700, fontSize: '0.85rem', margin: '0 0 4px', color: '#1e3a5f' }}>✅ Automorai made a Facebook Pixel for your shop</p>
-                              <p style={{ fontSize: '0.76rem', color: '#5a6b85', margin: '0 0 10px' }}>Pixel ID {pixelInfo.pixel_id}. It already runs on your website — you don't need to do anything.</p>
-
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: '0 0 8px' }}>
-                                <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#1e3a5f' }}>Your shop, last</span>
-                                <select value={pixelDays} onChange={e => { const d = parseInt(e.target.value); setPixelDays(d); loadPixelInfo(d); }}
-                                  style={{ ...inputStyle, width: 'auto', padding: '4px 8px', margin: 0 }}>
-                                  <option value={1}>1 day</option><option value={7}>7 days</option><option value={30}>30 days</option><option value={90}>90 days</option>
-                                </select>
-                              </div>
-                              {pixelInfo.stats ? (
-                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: '8px' }}>
-                                  {([
-                                    ['👀 Page visits', pixelInfo.stats.page_views],
-                                    ['🛍️ Product views', pixelInfo.stats.product_views],
-                                    ['🛒 Added to cart', pixelInfo.stats.add_to_cart],
-                                    ['📝 Started checkout', pixelInfo.stats.checkouts],
-                                    ['✅ Purchases', pixelInfo.stats.purchases],
-                                  ] as [string, number][]).map(([label, n]) => (
-                                    <div key={label} style={{ background: 'white', borderRadius: '10px', padding: '10px', border: '1px solid #e6eefb' }}>
-                                      <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#1e3a5f' }}>{n.toLocaleString()}</div>
-                                      <div style={{ fontSize: '0.72rem', color: '#5a6b85' }}>{label}</div>
-                                    </div>
-                                  ))}
-                                </div>
-                              ) : (
-                                <p style={{ fontSize: '0.76rem', color: '#8a6d1f', margin: 0 }}>{pixelInfo.stats_error || 'No numbers yet.'}</p>
-                              )}
-                              <p style={{ fontSize: '0.72rem', color: '#8193ad', margin: '6px 0 0' }}>Counted by Facebook. New numbers can take a few hours to appear.</p>
-
-                              <div style={{ marginTop: '14px', borderTop: '1px solid #dbe7fb', paddingTop: '12px' }}>
-                                <p style={{ fontWeight: 700, fontSize: '0.82rem', margin: '0 0 4px', color: '#1e3a5f' }}>Running Facebook ads? Use this pixel in your own ad account</p>
-                                <p style={{ fontSize: '0.75rem', color: '#5a6b85', margin: '0 0 8px' }}>
-                                  Enter your Business Portfolio ID (business.facebook.com → Settings → Business info). We share the pixel with your business — we get no access to your ad account or money.
-                                </p>
-                                {pixelInfo.shared_business && <p style={{ fontSize: '0.75rem', color: '#16a34a', margin: '0 0 8px' }}>Shared with business {pixelInfo.shared_business}.</p>}
-                                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                                  <input type="text" inputMode="numeric" placeholder="e.g. 1234567890123456" value={pixelBizId}
-                                    onChange={e => setPixelBizId(e.target.value.replace(/[^0-9]/g, ''))} style={{ ...inputStyle, flex: '1 1 180px', margin: 0 }} />
-                                  <button type="button" onClick={handleSharePixel} disabled={pixelShareBusy}
-                                    style={{ ...btnStyle('#2563eb', 'white'), width: 'auto', padding: '8px 16px', margin: 0 }}>
-                                    {pixelShareBusy ? '⏳ Sharing...' : 'Share pixel'}
-                                  </button>
-                                </div>
-                                {pixelShareMsg && <p style={{ fontSize: '0.76rem', color: pixelShareMsg.ok ? '#16a34a' : '#c44d4d', margin: '8px 0 0' }}>{pixelShareMsg.text}</p>}
-                              </div>
-                            </div>
-                          )}
-                        </div>
-
-                        {/* ── Shop Info (used by the chat assistant) ── */}
-                        <div style={{ marginBottom: '18px', paddingBottom: '18px', borderBottom: '1px solid #eef2f8' }}>
-                          <p style={{ color: '#38bdf8', fontWeight: 700, fontSize: '0.85rem', margin: '0 0 6px' }}>Shop Info</p>
-                          <p style={{ color: '#718096', fontSize: '0.78rem', margin: '0 0 12px' }}>
-                            Your chat assistant uses this to answer customer questions about your shop. Leave any field blank if it doesn't apply — the assistant will then honestly say it doesn't have that info instead of guessing.
-                          </p>
-                          <FormField label="Shop Address">
-                            <input type="text" placeholder="e.g. House 12, Road 5, Dhanmondi, Dhaka" value={websiteSettings.shop_address}
-                              onChange={e => handleSettingsChange('shop_address', e.target.value)} style={inputStyle} />
-                          </FormField>
-                          <FormField label="Shop Hours">
-                            <input type="text" placeholder="e.g. Everyday 10am - 9pm" value={websiteSettings.shop_hours}
-                              onChange={e => handleSettingsChange('shop_hours', e.target.value)} style={inputStyle} />
-                          </FormField>
-                          <FormField label="Return / Exchange / Warranty Policy">
-                            <textarea value={websiteSettings.return_policy}
-                              onChange={e => handleSettingsChange('return_policy', e.target.value)}
-                              style={{ ...inputStyle, height: '70px' }} placeholder="e.g. Exchange within 3 days with original tag. No cash refund, store credit only." />
-                          </FormField>
-                        </div>
-
                         {/* ── Navigation Menu ── */}
                         <div style={{ marginBottom: '18px', paddingBottom: '18px', borderBottom: '1px solid #eef2f8' }}>
                           <p style={{ color: '#38bdf8', fontWeight: 700, fontSize: '0.85rem', margin: '0 0 6px' }}>Navigation Menu</p>
@@ -2551,7 +2323,7 @@ const Dashboard = () => {
                           </FormField>
                         </div>
 
-                        <button onClick={handleSaveSettings} disabled={settingsSaving}
+                        <button onClick={handleSaveSettings} disabled={settingsSaving || settingsLoadedFor !== currentSiteId}
                           style={btnStyle(settingsSaved ? '#16a879' : '#2563eb', settingsSaved ? '#06070a' : 'white')}>
                           {settingsSaving ? '⏳ Saving...' : settingsSaved ? '✅ Saved!' : '💾 Save'}
                         </button>
@@ -2892,7 +2664,97 @@ const Dashboard = () => {
         <div style={{ padding: '32px 24px', maxWidth: '1100px', margin: '0 auto' }}>
           <div className="amr-eyebrow">Fulfilment</div>
           <h2 style={{ color: '#12284c', margin: '2px 0 4px', fontSize: '1.5rem', letterSpacing: '-0.4px' }}>Courier &amp; Delivery</h2>
-          <p className="amr-sub" style={{ margin: '0 0 18px' }}>Parcels booked from your orders, with tracking and status.</p>
+          <p className="amr-sub" style={{ margin: '0 0 18px' }}>Delivery charges, your courier account, and parcels booked from your orders.</p>
+          {!currentSiteId ? <div className="amr-card" style={{ color: '#718096' }}>Build your website first.</div> : settingsLoadedFor !== currentSiteId ? (
+            <div className="amr-card" style={{ color: '#718096' }}>{settingsLoading ? '⏳ Loading your settings...' : <>Could not load your settings. <button className="amr-btn" onClick={loadWebsiteSettings}>Try again</button></>}</div>
+          ) : (
+            <>
+          <div className="amr-card amr-form" style={{ marginBottom: '16px' }}>
+            <h3 style={{ margin: '0 0 6px', fontSize: '0.98rem', color: '#12284c' }}>Delivery charge</h3>
+            {/* ── Delivery Charge ── */}
+            <div style={{ marginBottom: '18px', paddingBottom: '18px', borderBottom: '1px solid #eef2f8' }}>
+              <p style={{ color: '#718096', fontSize: '0.78rem', margin: '0 0 12px' }}>
+                Customers pick Dhaka or Outside Dhaka at checkout and this charge is added to their total automatically. Defaults to ৳60 / ৳120 if left blank.
+              </p>
+              <div style={{ display: 'flex', gap: '12px' }}>
+                <FormField label="Dhaka (৳)">
+                  <input type="number" placeholder="60" value={websiteSettings.delivery_charge_dhaka}
+                    onChange={e => handleSettingsChange('delivery_charge_dhaka', e.target.value)} style={inputStyle} />
+                </FormField>
+                <FormField label="Outside Dhaka (৳)">
+                  <input type="number" placeholder="120" value={websiteSettings.delivery_charge_outside}
+                    onChange={e => handleSettingsChange('delivery_charge_outside', e.target.value)} style={inputStyle} />
+                </FormField>
+              </div>
+            </div>
+
+            <button onClick={handleSaveSettings} disabled={settingsSaving || settingsLoadedFor !== currentSiteId}
+                        style={btnStyle(settingsSaved ? '#16a879' : '#2563eb', settingsSaved ? '#06070a' : 'white')}>
+                        {settingsSaving ? '⏳ Saving...' : settingsSaved ? '✅ Saved!' : settingsLoadedFor !== currentSiteId ? '⏳ Loading...' : '💾 Save'}
+                      </button>
+          </div>
+          <div className="amr-card amr-form" style={{ marginBottom: '16px' }}>
+            <h3 style={{ margin: '0 0 6px', fontSize: '0.98rem', color: '#12284c' }}>Courier account (Steadfast / Pathao)</h3>
+            {/* ── Courier Integration ── */}
+            <div style={{ marginBottom: '18px', paddingBottom: '18px', borderBottom: '1px solid #eef2f8' }}>
+              <p style={{ color: '#718096', fontSize: '0.78rem', margin: '0 0 12px' }}>
+                Connect your own Steadfast or Pathao courier account. Each business needs its own courier account (parcels are picked up from your own shop) — your keys are stored encrypted. Used to book parcels from Orders and to check a customer's delivery record next to each order.
+              </p>
+              <FormField label="Courier Provider">
+                <select value={courierProvider} onChange={e => setCourierProvider(e.target.value as 'none' | 'steadfast' | 'pathao')} style={inputStyle}>
+                  <option value="none">Not connected</option>
+                  <option value="steadfast">Steadfast Courier</option>
+                  <option value="pathao">Pathao Courier</option>
+                </select>
+              </FormField>
+
+              {courierProvider === 'steadfast' && (
+                <>
+                  <FormField label={`Steadfast API Key${courierConfigured.steadfast ? ' (✓ saved — leave blank to keep)' : ''}`}>
+                    <input type="password" placeholder="API Key" value={courierForm.steadfast_api_key}
+                      onChange={e => handleCourierFormChange('steadfast_api_key', e.target.value)} style={inputStyle} />
+                  </FormField>
+                  <FormField label="Steadfast Secret Key">
+                    <input type="password" placeholder="Secret Key" value={courierForm.steadfast_secret_key}
+                      onChange={e => handleCourierFormChange('steadfast_secret_key', e.target.value)} style={inputStyle} />
+                  </FormField>
+                </>
+              )}
+
+              {courierProvider === 'pathao' && (
+                <>
+                  <FormField label={`Pathao Client ID${courierConfigured.pathao ? ' (✓ saved — leave blank to keep)' : ''}`}>
+                    <input type="password" placeholder="Client ID" value={courierForm.pathao_client_id}
+                      onChange={e => handleCourierFormChange('pathao_client_id', e.target.value)} style={inputStyle} />
+                  </FormField>
+                  <FormField label="Pathao Client Secret">
+                    <input type="password" placeholder="Client Secret" value={courierForm.pathao_client_secret}
+                      onChange={e => handleCourierFormChange('pathao_client_secret', e.target.value)} style={inputStyle} />
+                  </FormField>
+                  <FormField label="Pathao Username">
+                    <input type="text" placeholder="Merchant panel username/email" value={courierForm.pathao_username}
+                      onChange={e => handleCourierFormChange('pathao_username', e.target.value)} style={inputStyle} />
+                  </FormField>
+                  <FormField label="Pathao Password">
+                    <input type="password" placeholder="Merchant panel password" value={courierForm.pathao_password}
+                      onChange={e => handleCourierFormChange('pathao_password', e.target.value)} style={inputStyle} />
+                  </FormField>
+                </>
+              )}
+
+              {courierProvider !== 'none' && (
+                <button onClick={handleSaveCourierSettings} disabled={courierSaving}
+                  style={{ ...btnStyle(courierSaved ? '#16a879' : '#2563eb', courierSaved ? '#06070a' : 'white'), marginTop: '6px' }}>
+                  {courierSaving ? '⏳ Saving...' : courierSaved ? '✅ Saved!' : '💾 Save Courier Settings'}
+                </button>
+              )}
+              {courierError && <p style={{ fontSize: '0.8rem', color: '#c44d4d', marginTop: '6px', textAlign: 'center' }}>{courierError}</p>}
+            </div>
+
+          </div>
+            </>
+          )}
+          <h3 style={{ margin: '8px 0 10px', fontSize: '0.98rem', color: '#12284c' }}>Shipments</h3>
           {!currentSiteId ? <div className="amr-card" style={{ color: '#718096' }}>Build your website first.</div> :
             ordersLoading ? <div className="amr-card" style={{ color: '#718096' }}>Loading shipments…</div> : (() => {
             const list = Object.entries(bookings).map(([oid, b]) => ({ oid, ...b }));
@@ -2935,35 +2797,172 @@ const Dashboard = () => {
       )}
 
       {/* ════════ MARKETING & PIXEL TAB ════════ */}
+      {/* ════════ FACEBOOK TAB ════════ */}
       {activeTab === 'marketing' && (
         <div style={{ padding: '32px 24px', maxWidth: '900px', margin: '0 auto' }}>
-          <div className="amr-eyebrow">Growth &amp; attribution</div>
-          <h2 style={{ color: '#12284c', margin: '2px 0 4px', fontSize: '1.5rem', letterSpacing: '-0.4px' }}>Marketing &amp; Pixel</h2>
-          <p className="amr-sub" style={{ margin: '0 0 18px' }}>Connect tracking and measure how your campaigns perform.</p>
-          {(() => {
-            const hasPkg = packages.includes('automation');
-            const rows = [
-              { icon: '📊', name: 'Meta Pixel', desc: 'Track page views, add-to-cart and purchases on Facebook.', soon: false },
-              { icon: 'G', name: 'Google Analytics 4', desc: 'Measure website traffic and conversions.', soon: false },
-              { icon: '◉', name: 'Meta Conversions API', desc: 'Server-side purchase tracking (deduplicated).', soon: true },
-              { icon: '🏷️', name: 'Google Tag Manager', desc: 'Manage all your marketing tags in one place (Business & Big).', soon: false },
-            ];
-            return (
-              <div style={{ display: 'grid', gap: '12px' }}>
-                {rows.map(r => (
-                  <div key={r.name} className="amr-card" style={{ display: 'flex', alignItems: 'center', gap: '13px' }}>
-                    <div style={{ width: '44px', height: '44px', borderRadius: '12px', background: '#edf4ff', color: '#2563eb', display: 'grid', placeItems: 'center', fontSize: '18px', fontWeight: 800, flex: 'none' }}>{r.icon}</div>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontWeight: 700, fontSize: '0.9rem', color: '#12284c' }}>{r.name}</div>
-                      <div style={{ color: '#718096', fontSize: '0.76rem' }}>{r.desc}</div>
+          <div className="amr-eyebrow">Facebook ads</div>
+          <h2 style={{ color: '#12284c', margin: '2px 0 4px', fontSize: '1.5rem', letterSpacing: '-0.4px' }}>Facebook Pixel</h2>
+          <p className="amr-sub" style={{ margin: '0 0 18px' }}>Your website tells Facebook who visited, viewed, added to cart and bought — so your ads reach the right people.</p>
+          {!packages.includes('automation') ? (
+            <div className="amr-card"><p style={{ margin: '0 0 12px', color: '#52647d' }}>Facebook Pixel is part of the Automation package.</p>
+              <button className="amr-btn" onClick={() => { window.location.href = '/buy-package?package=automation'; }}>Buy Package</button></div>
+          ) : (<>
+          {!currentSiteId ? <div className="amr-card" style={{ color: '#718096' }}>Build your website first.</div> : settingsLoadedFor !== currentSiteId ? (
+            <div className="amr-card" style={{ color: '#718096' }}>{settingsLoading ? '⏳ Loading your settings...' : <>Could not load your settings. <button className="amr-btn" onClick={loadWebsiteSettings}>Try again</button></>}</div>
+          ) : (
+            <>
+          <div className="amr-card amr-form" style={{ marginBottom: '16px' }}>
+            <h3 style={{ margin: '0 0 6px', fontSize: '0.98rem', color: '#12284c' }}>Meta (Facebook) Pixel</h3>
+              {(FB_PIXEL_PUBLIC || fbPixelBeta()) && (
+                <div style={{ margin: '0 0 14px', padding: '14px', borderRadius: '12px', background: '#f5f9ff', border: '1px solid #dbe7fb' }}>
+                  <p style={{ fontWeight: 700, fontSize: '0.85rem', margin: '0 0 4px', color: '#1e3a5f' }}>Easiest: connect your Facebook</p>
+                  <p style={{ fontSize: '0.76rem', color: '#5a6b85', margin: '0 0 10px' }}>
+                    Log in with Facebook and pick your ad account. We use its pixel, or create one in YOUR account, and add it to your website. The pixel stays yours. We don't keep your Facebook login.
+                  </p>
+                  {pixelInfo?.source === 'owner' && <p style={{ fontSize: '0.76rem', color: '#16a34a', margin: '0 0 8px' }}>✅ Connected — your own pixel {pixelInfo.pixel_id} runs on your website.</p>}
+                  <button type="button" onClick={handleFbConnect} disabled={fbBusy}
+                    style={{ ...btnStyle('#1877f2', 'white'), width: 'auto', padding: '8px 16px', margin: 0 }}>
+                    {fbBusy ? '⏳ Please wait...' : (pixelInfo?.source === 'owner' ? 'Change Facebook pixel' : 'Connect with Facebook')}
+                  </button>
+                  {fbAccounts && (
+                    <div style={{ marginTop: '10px', display: 'grid', gap: '8px' }}>
+                      <p style={{ fontSize: '0.78rem', fontWeight: 600, color: '#1e3a5f', margin: 0 }}>Choose the ad account you run ads from:</p>
+                      {fbAccounts.map(a => (
+                        <div key={a.id} style={{ background: 'white', border: '1px solid #e6eefb', borderRadius: '10px', padding: '10px' }}>
+                          <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#1e3a5f' }}>{a.name} <span style={{ fontWeight: 400, color: '#8193ad' }}>({a.id.replace('act_', '')}){a.status !== 1 ? ' · not active' : ''}</span></div>
+                          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '6px' }}>
+                            {a.pixels.map(p => (
+                              <button key={p.id} type="button" disabled={fbBusy} onClick={() => handleFbChoose(a.id, p.id)}
+                                style={{ ...btnStyle('#16a34a', 'white'), width: 'auto', padding: '6px 12px', margin: 0, fontSize: '0.75rem' }}>
+                                Use pixel "{p.name || p.id}"
+                              </button>
+                            ))}
+                            {!a.pixels.length && (
+                              <button type="button" disabled={fbBusy} onClick={() => handleFbChoose(a.id, '')}
+                                style={{ ...btnStyle('#2563eb', 'white'), width: 'auto', padding: '6px 12px', margin: 0, fontSize: '0.75rem' }}>
+                                Create a new pixel here
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      ))}
                     </div>
-                    {r.soon ? <span className="amr-pill pending" style={{ flex: 'none' }}>Coming soon</span>
-                      : <button className="amr-btn" style={{ flex: 'none', whiteSpace: 'nowrap' }} onClick={hasPkg ? handlePixelGAConnect : () => { window.location.href = '/buy-package?package=automation'; }}>{hasPkg ? 'Set up' : 'Buy Package'}</button>}
+                  )}
+                  {fbMsg && <p style={{ fontSize: '0.76rem', color: fbMsg.ok ? '#16a34a' : '#c44d4d', margin: '8px 0 0' }}>{fbMsg.text}</p>}
+                </div>
+              )}
+              <FormField label="Meta (Facebook) Pixel ID">
+                <input type="text" inputMode="numeric" placeholder="e.g. 123456789012345" value={websiteSettings.fb_pixel_id}
+                  onChange={e => handleSettingsChange('fb_pixel_id', e.target.value.replace(/[^0-9]/g, ''))} style={inputStyle} />
+              </FormField>
+            <p style={{ fontSize: '0.76rem', color: '#718096', margin: '0 0 10px' }}>Or paste a Pixel ID yourself (numbers only). Works right after you save — no rebuild needed.</p>
+              {((websiteSettings.fb_pixel_id && !/^[0-9]{6,20}$/.test(websiteSettings.fb_pixel_id)) ||
+                                            false) && (
+                <p style={{ fontSize: '0.78rem', color: '#c44d4d', margin: '4px 0 0' }}>
+                  One of the IDs doesn't look right. Pixel ID = numbers only, GA4 starts with G-, GTM starts with GTM-. Wrong IDs are ignored.
+                </p>
+              )}
+            <button onClick={handleSaveSettings} disabled={settingsSaving || settingsLoadedFor !== currentSiteId}
+                        style={btnStyle(settingsSaved ? '#16a879' : '#2563eb', settingsSaved ? '#06070a' : 'white')}>
+                        {settingsSaving ? '⏳ Saving...' : settingsSaved ? '✅ Saved!' : settingsLoadedFor !== currentSiteId ? '⏳ Loading...' : '💾 Save'}
+                      </button>
+          </div>
+              {pixelInfo?.auto && (
+                <div style={{ marginTop: '14px', padding: '14px', borderRadius: '12px', background: '#f5f9ff', border: '1px solid #dbe7fb' }}>
+                  <p style={{ fontWeight: 700, fontSize: '0.85rem', margin: '0 0 4px', color: '#1e3a5f' }}>✅ Automorai made a Facebook Pixel for your shop</p>
+                  <p style={{ fontSize: '0.76rem', color: '#5a6b85', margin: '0 0 10px' }}>Pixel ID {pixelInfo.pixel_id}. It already runs on your website — you don't need to do anything.</p>
+
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: '0 0 8px' }}>
+                    <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#1e3a5f' }}>Your shop, last</span>
+                    <select value={pixelDays} onChange={e => { const d = parseInt(e.target.value); setPixelDays(d); loadPixelInfo(d); }}
+                      style={{ ...inputStyle, width: 'auto', padding: '4px 8px', margin: 0 }}>
+                      <option value={1}>1 day</option><option value={7}>7 days</option><option value={30}>30 days</option><option value={90}>90 days</option>
+                    </select>
                   </div>
-                ))}
-              </div>
-            );
-          })()}
+                  {pixelInfo.stats ? (
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: '8px' }}>
+                      {([
+                        ['👀 Page visits', pixelInfo.stats.page_views],
+                        ['🛍️ Product views', pixelInfo.stats.product_views],
+                        ['🛒 Added to cart', pixelInfo.stats.add_to_cart],
+                        ['📝 Started checkout', pixelInfo.stats.checkouts],
+                        ['✅ Purchases', pixelInfo.stats.purchases],
+                      ] as [string, number][]).map(([label, n]) => (
+                        <div key={label} style={{ background: 'white', borderRadius: '10px', padding: '10px', border: '1px solid #e6eefb' }}>
+                          <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#1e3a5f' }}>{n.toLocaleString()}</div>
+                          <div style={{ fontSize: '0.72rem', color: '#5a6b85' }}>{label}</div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p style={{ fontSize: '0.76rem', color: '#8a6d1f', margin: 0 }}>{pixelInfo.stats_error || 'No numbers yet.'}</p>
+                  )}
+                  <p style={{ fontSize: '0.72rem', color: '#8193ad', margin: '6px 0 0' }}>Counted by Facebook. New numbers can take a few hours to appear.</p>
+
+                  <div style={{ marginTop: '14px', borderTop: '1px solid #dbe7fb', paddingTop: '12px' }}>
+                    <p style={{ fontWeight: 700, fontSize: '0.82rem', margin: '0 0 4px', color: '#1e3a5f' }}>Running Facebook ads? Use this pixel in your own ad account</p>
+                    <p style={{ fontSize: '0.75rem', color: '#5a6b85', margin: '0 0 8px' }}>
+                      Enter your Business Portfolio ID (business.facebook.com → Settings → Business info). We share the pixel with your business — we get no access to your ad account or money.
+                    </p>
+                    {pixelInfo.shared_business && <p style={{ fontSize: '0.75rem', color: '#16a34a', margin: '0 0 8px' }}>Shared with business {pixelInfo.shared_business}.</p>}
+                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                      <input type="text" inputMode="numeric" placeholder="e.g. 1234567890123456" value={pixelBizId}
+                        onChange={e => setPixelBizId(e.target.value.replace(/[^0-9]/g, ''))} style={{ ...inputStyle, flex: '1 1 180px', margin: 0 }} />
+                      <button type="button" onClick={handleSharePixel} disabled={pixelShareBusy}
+                        style={{ ...btnStyle('#2563eb', 'white'), width: 'auto', padding: '8px 16px', margin: 0 }}>
+                        {pixelShareBusy ? '⏳ Sharing...' : 'Share pixel'}
+                      </button>
+                    </div>
+                    {pixelShareMsg && <p style={{ fontSize: '0.76rem', color: pixelShareMsg.ok ? '#16a34a' : '#c44d4d', margin: '8px 0 0' }}>{pixelShareMsg.text}</p>}
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+          </>)}
+        </div>
+      )}
+
+      {/* ════════ GOOGLE TAB ════════ */}
+      {activeTab === 'google' && (
+        <div style={{ padding: '32px 24px', maxWidth: '900px', margin: '0 auto' }}>
+          <div className="amr-eyebrow">Google</div>
+          <h2 style={{ color: '#12284c', margin: '2px 0 4px', fontSize: '1.5rem', letterSpacing: '-0.4px' }}>Google Analytics &amp; Tag Manager</h2>
+          <p className="amr-sub" style={{ margin: '0 0 18px' }}>See your visitors and sales in Google. Paste only the ID — your website sends page views, product views, add-to-cart, checkout and purchases automatically.</p>
+          {!packages.includes('automation') ? (
+            <div className="amr-card"><p style={{ margin: '0 0 12px', color: '#52647d' }}>Google Analytics is part of the Automation package.</p>
+              <button className="amr-btn" onClick={() => { window.location.href = '/buy-package?package=automation'; }}>Buy Package</button></div>
+          ) : (<>
+          {!currentSiteId ? <div className="amr-card" style={{ color: '#718096' }}>Build your website first.</div> : settingsLoadedFor !== currentSiteId ? (
+            <div className="amr-card" style={{ color: '#718096' }}>{settingsLoading ? '⏳ Loading your settings...' : <>Could not load your settings. <button className="amr-btn" onClick={loadWebsiteSettings}>Try again</button></>}</div>
+          ) : (
+            <>
+          <div className="amr-card amr-form" style={{ marginBottom: '16px' }}>
+            <h3 style={{ margin: '0 0 6px', fontSize: '0.98rem', color: '#12284c' }}>Google IDs</h3>
+              <FormField label="Google Analytics 4 Measurement ID">
+                <input type="text" placeholder="e.g. G-AB12CD34EF" value={websiteSettings.ga_id}
+                  onChange={e => handleSettingsChange('ga_id', e.target.value.trim().toUpperCase())} style={inputStyle} />
+              </FormField>
+              <FormField label="Google Tag Manager Container ID">
+                <input type="text" placeholder="e.g. GTM-AB12CD3" value={websiteSettings.gtm_id}
+                  onChange={e => handleSettingsChange('gtm_id', e.target.value.trim().toUpperCase())} style={inputStyle} />
+              </FormField>
+              {(                            (websiteSettings.ga_id && !/^G-[A-Z0-9]{4,15}$/.test(websiteSettings.ga_id)) ||
+                (websiteSettings.gtm_id && !/^GTM-[A-Z0-9]{4,12}$/.test(websiteSettings.gtm_id))) && (
+                <p style={{ fontSize: '0.78rem', color: '#c44d4d', margin: '4px 0 0' }}>
+                  One of the IDs doesn't look right. Pixel ID = numbers only, GA4 starts with G-, GTM starts with GTM-. Wrong IDs are ignored.
+                </p>
+              )}
+              <p style={{ fontSize: '0.76rem', color: '#718096', margin: '8px 0 0' }}>Tip: if you use GTM, add Pixel/GA4 inside GTM and leave those two fields blank, so events are not counted twice.</p>
+
+            <button onClick={handleSaveSettings} disabled={settingsSaving || settingsLoadedFor !== currentSiteId}
+                        style={btnStyle(settingsSaved ? '#16a879' : '#2563eb', settingsSaved ? '#06070a' : 'white')}>
+                        {settingsSaving ? '⏳ Saving...' : settingsSaved ? '✅ Saved!' : settingsLoadedFor !== currentSiteId ? '⏳ Loading...' : '💾 Save'}
+                      </button>
+          </div>
+            </>
+          )}
+          </>)}
         </div>
       )}
 
@@ -3000,6 +2999,62 @@ const Dashboard = () => {
         <div style={{ padding: '32px 24px', maxWidth: '900px', margin: '0 auto' }}>
           <div className="amr-eyebrow">Workspace configuration</div>
           <h2 style={{ color: '#12284c', margin: '2px 0 18px', fontSize: '1.5rem', letterSpacing: '-0.4px' }}>Settings</h2>
+          {!currentSiteId ? <div className="amr-card" style={{ color: '#718096' }}>Build your website first.</div> : settingsLoadedFor !== currentSiteId ? (
+            <div className="amr-card" style={{ color: '#718096' }}>{settingsLoading ? '⏳ Loading your settings...' : <>Could not load your settings. <button className="amr-btn" onClick={loadWebsiteSettings}>Try again</button></>}</div>
+          ) : (
+            <>
+          <div className="amr-card amr-form" style={{ marginBottom: '16px' }}>
+            <h3 style={{ margin: '0 0 6px', fontSize: '0.98rem', color: '#12284c' }}>Shop info (used by your chat assistant)</h3>
+            {/* ── Shop Info (used by the chat assistant) ── */}
+            <div style={{ marginBottom: '18px', paddingBottom: '18px', borderBottom: '1px solid #eef2f8' }}>
+              <p style={{ color: '#718096', fontSize: '0.78rem', margin: '0 0 12px' }}>
+                Your chat assistant uses this to answer customer questions about your shop. Leave any field blank if it doesn't apply — the assistant will then honestly say it doesn't have that info instead of guessing.
+              </p>
+              <FormField label="Shop Address">
+                <input type="text" placeholder="e.g. House 12, Road 5, Dhanmondi, Dhaka" value={websiteSettings.shop_address}
+                  onChange={e => handleSettingsChange('shop_address', e.target.value)} style={inputStyle} />
+              </FormField>
+              <FormField label="Shop Hours">
+                <input type="text" placeholder="e.g. Everyday 10am - 9pm" value={websiteSettings.shop_hours}
+                  onChange={e => handleSettingsChange('shop_hours', e.target.value)} style={inputStyle} />
+              </FormField>
+              <FormField label="Return / Exchange / Warranty Policy">
+                <textarea value={websiteSettings.return_policy}
+                  onChange={e => handleSettingsChange('return_policy', e.target.value)}
+                  style={{ ...inputStyle, height: '70px' }} placeholder="e.g. Exchange within 3 days with original tag. No cash refund, store credit only." />
+              </FormField>
+            </div>
+
+          </div>
+          <div className="amr-card amr-form" style={{ marginBottom: '16px' }}>
+            <h3 style={{ margin: '0 0 6px', fontSize: '0.98rem', color: '#12284c' }}>Payment methods</h3>
+            {/* ── Payment Methods ── */}
+            <div style={{ marginBottom: '18px', paddingBottom: '18px', borderBottom: '1px solid #eef2f8' }}>
+              <p style={{ color: '#718096', fontSize: '0.78rem', margin: '0 0 12px' }}>
+                Customers can pay by Cash on Delivery, bKash, Nagad, or Bank Transfer. Fill in the numbers/details below for the ones you accept — leave blank to hide that option's details (customers can still select it, but will not see where to send money).
+              </p>
+              <FormField label="bKash Number">
+                <input type="text" placeholder="e.g. 01712345678" value={websiteSettings.bkash_number}
+                  onChange={e => handleSettingsChange('bkash_number', e.target.value)} style={inputStyle} />
+              </FormField>
+              <FormField label="Nagad Number">
+                <input type="text" placeholder="e.g. 01712345678" value={websiteSettings.nagad_number}
+                  onChange={e => handleSettingsChange('nagad_number', e.target.value)} style={inputStyle} />
+              </FormField>
+              <FormField label="Bank Details">
+                <textarea value={websiteSettings.bank_details}
+                  onChange={e => handleSettingsChange('bank_details', e.target.value)}
+                  style={{ ...inputStyle, height: '60px' }} placeholder="Bank name, account number, account name..." />
+              </FormField>
+            </div>
+
+            <button onClick={handleSaveSettings} disabled={settingsSaving || settingsLoadedFor !== currentSiteId}
+                        style={btnStyle(settingsSaved ? '#16a879' : '#2563eb', settingsSaved ? '#06070a' : 'white')}>
+                        {settingsSaving ? '⏳ Saving...' : settingsSaved ? '✅ Saved!' : settingsLoadedFor !== currentSiteId ? '⏳ Loading...' : '💾 Save'}
+                      </button>
+          </div>
+            </>
+          )}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px,1fr))', gap: '16px' }}>
             <div className="amr-card">
               <h3 style={{ margin: '0 0 12px', fontSize: '0.98rem', color: '#12284c' }}>Store Profile</h3>
@@ -3008,7 +3063,7 @@ const Dashboard = () => {
                 <div><div style={{ color: '#52647d', fontWeight: 650, fontSize: '0.76rem', marginBottom: '3px' }}>Store link</div><div style={{ color: '#17243b', wordBreak: 'break-all' }}>{websiteResult?.url || '—'}</div></div>
                 <div><div style={{ color: '#52647d', fontWeight: 650, fontSize: '0.76rem', marginBottom: '3px' }}>Account email</div><div style={{ color: '#17243b' }}>{user.email}</div></div>
               </div>
-              <button className="amr-btn" style={{ marginTop: '16px' }} onClick={() => { setActiveTab('website'); setShowSettings(true); }}>Edit store content &amp; settings</button>
+              <button className="amr-btn" style={{ marginTop: '16px' }} onClick={() => { setActiveTab('website'); setShowSettings(true); }}>Edit website design</button>
             </div>
             <div className="amr-card">
               <h3 style={{ margin: '0 0 12px', fontSize: '0.98rem', color: '#12284c' }}>Team &amp; Access</h3>
@@ -3047,8 +3102,8 @@ const Dashboard = () => {
               { icon: '📘', name: 'Facebook & Messenger', desc: 'Auto-reply to page comments and Messenger.', connected: !!connectedPage, action: proOk ? handleFacebookConnect : hasPkg ? upgrade : () => { window.location.href = '/buy-package?package=automation'; }, label: proOk ? 'Connect' : hasPkg ? 'Upgrade to Business' : 'Buy Package' },
               { icon: '💬', name: 'WhatsApp Business', desc: 'Chat with customers and show products on WhatsApp.', connected: !!waPageId, action: proOk ? handleWhatsAppConnect : hasPkg ? upgrade : () => { window.location.href = '/buy-package?package=automation'; }, label: proOk ? 'Connect' : hasPkg ? 'Upgrade to Business' : 'Buy Package' },
               { icon: '📊', name: 'Meta Pixel & Google Analytics', desc: 'Track visitors, add-to-cart and purchases.', connected: false, action: hasPkg ? handlePixelGAConnect : () => { window.location.href = '/buy-package?package=automation'; }, label: hasPkg ? 'Set up' : 'Buy Package' },
-              { icon: '🚚', name: 'Steadfast Courier', desc: 'Book parcels and check delivery / fraud history.', connected: courierConfigured.steadfast, action: (proOk || !hasPkg) ? () => { setActiveTab('website'); setShowSettings(true); } : upgrade, label: (proOk || !hasPkg) ? 'Configure' : 'Upgrade to Business' },
-              { icon: '➤', name: 'Pathao Courier (beta)', desc: 'Book Pathao parcels from your orders with your own Pathao merchant API keys.', connected: courierConfigured.pathao, action: (proOk || !hasPkg) ? () => { setActiveTab('website'); setShowSettings(true); } : upgrade, label: (proOk || !hasPkg) ? 'Configure' : 'Upgrade to Business' },
+              { icon: '🚚', name: 'Steadfast Courier', desc: 'Book parcels and check delivery / fraud history.', connected: courierConfigured.steadfast, action: (proOk || !hasPkg) ? () => setActiveTab('courier') : upgrade, label: (proOk || !hasPkg) ? 'Configure' : 'Upgrade to Business' },
+              { icon: '➤', name: 'Pathao Courier (beta)', desc: 'Book Pathao parcels from your orders with your own Pathao merchant API keys.', connected: courierConfigured.pathao, action: (proOk || !hasPkg) ? () => setActiveTab('courier') : upgrade, label: (proOk || !hasPkg) ? 'Configure' : 'Upgrade to Business' },
             ];
             return (
               <div style={{ display: 'grid', gap: '12px' }}>
