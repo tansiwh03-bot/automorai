@@ -10,6 +10,7 @@ import ConnectWhatsApp from './pages/ConnectWhatsApp';
 import ConnectPixelGA from './pages/ConnectPixelGA';
 import BuyPackage from './pages/BuyPackage';
 import PrivacyPolicy from './pages/PrivacyPolicy';
+import Terms from './pages/Terms';
 
 // Tender moved to its own site (tendermasterbd.com, user 2026-11-21) — old links redirect there.
 const ToTenderMaster = () => { window.location.replace('https://tendermasterbd.com'); return null; };
@@ -41,6 +42,7 @@ const AppRoutes = () => {
     <Routes>
       <Route path="/" element={<Index />} />
       <Route path="/privacy" element={<PrivacyPolicy />} />
+      <Route path="/terms" element={<Terms />} />
       <Route path="/tender-trial" element={<ToTenderMaster />} />
       <Route path="/tender-guide" element={<ToTenderMaster />} />
       <Route path="/connect-tender" element={<ToTenderMaster />} />
