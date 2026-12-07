@@ -35,7 +35,7 @@ const FB_PIXEL_CONFIG_ID = '2127147161259872';
 // Shown to everyone only after Meta App Review approves ads_management; until then test with /dashboard?fbpixel=1
 const FB_PIXEL_PUBLIC = false;
 // Meta app admins/testers (sha256 of their login email, so no email sits in the public bundle) always see the beta button
-const FB_PIXEL_TESTERS = ['acf3a37e8a9ed90bcd979f778e01eaac26fecd8f60036e9a8c5de69074f97a46'];
+const FB_PIXEL_TESTERS = ['074238c1d5c22f421ad3fbecebc6ba554a1f8947e492bf53759aafffc0f02c3c', 'acf3a37e8a9ed90bcd979f778e01eaac26fecd8f60036e9a8c5de69074f97a46'];
 // ?fbpixel=1 once → remembered in this browser (the param is lost when the login page redirects back)
 const fbPixelBeta = () => {
   try {
