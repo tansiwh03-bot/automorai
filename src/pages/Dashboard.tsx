@@ -574,16 +574,22 @@ const Dashboard = () => {
     }
   }, [fbCode, connectedPage, user]);
 
+  const inboxLoadedRef = useRef<{ email: string; t: number } | null>(null);
+  // One inbox call right after login: gives the WhatsApp page id AND pre-loads the Inbox tab (it is the slowest list)
   useEffect(() => {
     if (!user) return;
     getAuthHeader().then(headers =>
       fetch(`https://n8n2.kingpurefood.com/webhook/automorai/inbox?user_id=${encodeURIComponent(user.email)}`, { headers })
-        .then(r => r.json()).then(data => { if (data.wa_page_ids?.length > 0) setWaPageId(data.wa_page_ids[0]); })
+        .then(r => r.json()).then(data => {
+          if (data.wa_page_ids?.length > 0) setWaPageId(data.wa_page_ids[0]);
+          if (Array.isArray(data.conversations) && !inboxLoadedRef.current) {
+            setConversations(data.conversations); inboxLoadedRef.current = { email: user.email, t: Date.now() };
+          }
+        })
         .catch(() => {})
     );
   }, [user]);
 
-  const inboxLoadedRef = useRef<{ email: string; t: number } | null>(null);
   useEffect(() => {
     if (activeTab !== 'inbox' || !user) return;
     const prev = inboxLoadedRef.current;
