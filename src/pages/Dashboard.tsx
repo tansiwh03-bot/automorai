@@ -34,6 +34,8 @@ const FB_PIXEL_APP_ID = '858736313952564';
 const FB_PIXEL_CONFIG_ID = '2127147161259872';
 // Shown to everyone only after Meta App Review approves ads_management; until then test with /dashboard?fbpixel=1
 const FB_PIXEL_PUBLIC = false;
+// Meta app admins/testers (sha256 of their login email, so no email sits in the public bundle) always see the beta button
+const FB_PIXEL_TESTERS = ['acf3a37e8a9ed90bcd979f778e01eaac26fecd8f60036e9a8c5de69074f97a46'];
 // ?fbpixel=1 once → remembered in this browser (the param is lost when the login page redirects back)
 const fbPixelBeta = () => {
   try {
@@ -413,6 +415,15 @@ const Dashboard = () => {
   const [fbBusy, setFbBusy] = useState(false);
   // Settings are saved as ONE full object → never allow Save before this shop's settings really loaded (else blanks overwrite)
   const [settingsLoadedFor, setSettingsLoadedFor] = useState('');
+  const [fbTester, setFbTester] = useState(false);
+  useEffect(() => {
+    const em = (user?.email || '').trim().toLowerCase();
+    if (!em || !window.crypto?.subtle) return;
+    window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(em)).then(buf => {
+      const hex = Array.from(new Uint8Array(buf)).map(x => x.toString(16).padStart(2, '0')).join('');
+      setFbTester(FB_PIXEL_TESTERS.includes(hex));
+    }).catch(() => {});
+  }, [user?.email]);
   const [fbMsg, setFbMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   // Current site_id (from websiteResult or localStorage)
@@ -2813,7 +2824,7 @@ const Dashboard = () => {
             <>
           <div className="amr-card amr-form" style={{ marginBottom: '16px' }}>
             <h3 style={{ margin: '0 0 6px', fontSize: '0.98rem', color: '#12284c' }}>Meta (Facebook) Pixel</h3>
-              {(FB_PIXEL_PUBLIC || fbPixelBeta()) && (
+              {(FB_PIXEL_PUBLIC || fbTester || fbPixelBeta()) && (
                 <div style={{ margin: '0 0 14px', padding: '14px', borderRadius: '12px', background: '#f5f9ff', border: '1px solid #dbe7fb' }}>
                   <p style={{ fontWeight: 700, fontSize: '0.85rem', margin: '0 0 4px', color: '#1e3a5f' }}>Easiest: connect your Facebook</p>
                   <p style={{ fontSize: '0.76rem', color: '#5a6b85', margin: '0 0 10px' }}>
