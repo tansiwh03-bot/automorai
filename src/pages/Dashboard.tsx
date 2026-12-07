@@ -52,6 +52,7 @@ const COURIER_BOOK_API = 'https://n8n2.kingpurefood.com/webhook/automorai/courie
 const COURIER_BOOKINGS_API = 'https://n8n2.kingpurefood.com/webhook/automorai/courier/bookings';
 const COURIER_PATHAO_GEO_API = 'https://n8n2.kingpurefood.com/webhook/automorai/courier/pathao/geo';
 const CUSTOM_DOMAIN_API = 'https://n8n2.kingpurefood.com/webhook/automorai/custom-domain';
+const SUBDOMAIN_API = 'https://n8n2.kingpurefood.com/webhook/automorai/subdomain';
 const SUPABASE_URL = 'https://wwettpkioulkofohfdxl.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_ul461fEnojpr4GxdJv-P8Q_hySiflQt';
 
@@ -841,6 +842,40 @@ const Dashboard = () => {
       setReplyError('Connection error।');
     }
     setReplySending(false);
+  };
+
+  // Free address <name>.automorai.com
+  const [subInfo, setSubInfo] = useState<{ name: string; url: string; live: boolean; suggestion: string } | null>(null);
+  const [subName, setSubName] = useState('');
+  const [subBusy, setSubBusy] = useState(false);
+  const [subMsg, setSubMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  useEffect(() => {
+    if (activeTab !== 'website' || !currentSiteId) return;
+    let cancelled = false;
+    setSubInfo(null); setSubMsg(null);
+    (async () => {
+      try {
+        const res = await fetch(`${SUBDOMAIN_API}/status?business_slug=${encodeURIComponent(currentSiteId)}`, { headers: await getAuthHeader() });
+        const d = await res.json();
+        if (!cancelled && d && d.success) { setSubInfo(d); setSubName(d.name || d.suggestion || ''); }
+      } catch {}
+    })();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab, currentSiteId]);
+  const handleClaimSub = async () => {
+    const name = subName.trim().toLowerCase();
+    if (!/^[a-z0-9](?:[a-z0-9-]{1,28}[a-z0-9])$/.test(name)) { setSubMsg({ ok: false, text: 'Use 3-30 letters, numbers or "-". Example: 3ffashion' }); return; }
+    setSubBusy(true); setSubMsg(null);
+    try {
+      const res = await fetch(`${SUBDOMAIN_API}/claim`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(await getAuthHeader()) },
+        body: JSON.stringify({ business_slug: currentSiteId, name }) });
+      const d = await res.json();
+      if (d.success) { setSubInfo(prev => prev ? { ...prev, name: d.name, url: d.url } : { name: d.name, url: d.url, live: true, suggestion: '' });
+        setSubMsg({ ok: true, text: d.unchanged ? 'This is already your address.' : 'Saved! Your shop address is ready (it can take 1-2 minutes to open the first time).' }); }
+      else setSubMsg({ ok: false, text: d.error || 'Could not save. Please try again.' });
+    } catch { setSubMsg({ ok: false, text: 'Connection error. Please try again.' }); }
+    setSubBusy(false);
   };
 
   const loadWebsiteSettings = async () => {
@@ -2138,17 +2173,17 @@ const Dashboard = () => {
                   <>
                     <p style={{ color: '#12284c', fontWeight: 700, margin: '0 0 4px', fontSize: '1rem' }}>✅ Website created successfully!</p>
                     <p style={{ color: '#718096', margin: '0 0 16px', fontSize: '0.85rem' }}>{websiteResult.business_name} 's website is now live.</p>
-                    <a href={websiteResult.url} target="_blank" rel="noopener noreferrer"
+                    <a href={(subInfo?.live && subInfo?.url) || websiteResult.url} target="_blank" rel="noopener noreferrer"
                       style={{ display: 'block', color: '#2563eb', fontWeight: 600, fontSize: '0.95rem', marginBottom: '12px', wordBreak: 'break-all' }}>
-                      {websiteResult.url}
+                      {(subInfo?.live && subInfo?.url) || websiteResult.url}
                     </a>
                     <div style={{ display: 'flex', gap: '10px', marginBottom: '10px' }}>
-                      <button onClick={() => { navigator.clipboard.writeText(websiteResult.url); setWebsiteUrlCopied(true); setTimeout(() => setWebsiteUrlCopied(false), 2000); }}
+                      <button onClick={() => { navigator.clipboard.writeText((subInfo?.live && subInfo?.url) || websiteResult.url); setWebsiteUrlCopied(true); setTimeout(() => setWebsiteUrlCopied(false), 2000); }}
                         style={{ flex: 1, padding: '10px', background: websiteUrlCopied ? '#16a879' : '#2563eb',
                           color: 'white', border: 'none', borderRadius: '8px', fontWeight: 700, cursor: 'pointer', fontSize: '0.88rem', transition: 'all 0.2s' }}>
                         {websiteUrlCopied ? '✅ Copied!' : '📋 Copy URL'}
                       </button>
-                      <a href={websiteResult.url} target="_blank" rel="noopener noreferrer"
+                      <a href={(subInfo?.live && subInfo?.url) || websiteResult.url} target="_blank" rel="noopener noreferrer"
                         style={{ flex: 1, padding: '10px', background: '#eef4fb', color: '#29405f', border: '1px solid #dbe3f0',
                           borderRadius: '8px', fontWeight: 700, fontSize: '0.88rem', textDecoration: 'none', textAlign: 'center', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                         🔗 View Website
@@ -2172,6 +2207,24 @@ const Dashboard = () => {
                 )}
                 {websiteUpdateMsg && (
                   <p style={{ fontSize: '0.8rem', color: websiteUpdateMsg.startsWith('Updated') ? '#22c55e' : '#c44d4d', marginTop: '6px', textAlign: 'center' }}>{websiteUpdateMsg}</p>
+                )}
+
+                {subInfo && (
+                  <div style={{ marginTop: '10px', padding: '12px', border: '1px solid #e4eaf3', borderRadius: '8px', background: '#f8fbff' }}>
+                    <p style={{ margin: '0 0 4px', fontWeight: 700, fontSize: '0.85rem', color: '#12284c' }}>🏷️ Your free shop address</p>
+                    <p style={{ margin: '0 0 8px', fontSize: '0.76rem', color: '#5a6b85' }}>
+                      {subInfo.name ? <>Now: <b>{subInfo.name}.automorai.com</b>{!isDraftSite ? '' : ' (opens after Go Live)'}. You can change it.</> : 'Pick a short, easy name for your shop link — free.'}
+                    </p>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                      <input type="text" value={subName} placeholder="yourshop" maxLength={30}
+                        onChange={e => setSubName(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))}
+                        style={{ ...inputStyle, flex: '1 1 140px', margin: 0 }} />
+                      <span style={{ fontSize: '0.82rem', color: '#52647d', fontWeight: 600 }}>.automorai.com</span>
+                      <button type="button" onClick={handleClaimSub} disabled={subBusy || !subName}
+                        style={{ ...btnStyle('#2563eb', 'white'), width: 'auto', padding: '8px 14px', margin: 0 }}>{subBusy ? '⏳' : 'Save'}</button>
+                    </div>
+                    {subMsg && <p style={{ fontSize: '0.76rem', color: subMsg.ok ? '#16a34a' : '#c44d4d', margin: '6px 0 0' }}>{subMsg.text}</p>}
+                  </div>
                 )}
 
                 {!isDraftSite && (
@@ -3089,7 +3142,7 @@ const Dashboard = () => {
               <h3 style={{ margin: '0 0 12px', fontSize: '0.98rem', color: '#12284c' }}>Store Profile</h3>
               <div style={{ display: 'grid', gap: '10px', fontSize: '0.86rem' }}>
                 <div><div style={{ color: '#52647d', fontWeight: 650, fontSize: '0.76rem', marginBottom: '3px' }}>Store name</div><div style={{ color: '#17243b', fontWeight: 600 }}>{wsName}</div></div>
-                <div><div style={{ color: '#52647d', fontWeight: 650, fontSize: '0.76rem', marginBottom: '3px' }}>Store link</div><div style={{ color: '#17243b', wordBreak: 'break-all' }}>{websiteResult?.url || '—'}</div></div>
+                <div><div style={{ color: '#52647d', fontWeight: 650, fontSize: '0.76rem', marginBottom: '3px' }}>Store link</div><div style={{ color: '#17243b', wordBreak: 'break-all' }}>{(subInfo?.live && subInfo?.url) || websiteResult?.url || '—'}</div></div>
                 <div><div style={{ color: '#52647d', fontWeight: 650, fontSize: '0.76rem', marginBottom: '3px' }}>Account email</div><div style={{ color: '#17243b' }}>{user.email}</div></div>
               </div>
               <button className="amr-btn" style={{ marginTop: '16px' }} onClick={() => { setActiveTab('website'); setShowSettings(true); }}>Edit website design</button>
