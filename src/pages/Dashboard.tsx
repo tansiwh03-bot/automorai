@@ -31,7 +31,9 @@ const SETTINGS_API = 'https://n8n2.kingpurefood.com/webhook/automorai/website-se
 const PIXEL_API = 'https://n8n2.kingpurefood.com/webhook/automorai/pixel';
 // Meta app used ONLY for "Connect with Facebook" (pixel). Config = Facebook Login for Business configuration id.
 const FB_PIXEL_APP_ID = '858736313952564';
-const FB_PIXEL_CONFIG_ID = '';
+const FB_PIXEL_CONFIG_ID = '2127147161259872';
+// Shown to everyone only after Meta App Review approves ads_management; until then test with /dashboard?fbpixel=1
+const FB_PIXEL_PUBLIC = false;
 const MY_PACKAGE_API = 'https://n8n2.kingpurefood.com/webhook/automorai/my-package';
 const COURIER_SETTINGS_API = 'https://n8n2.kingpurefood.com/webhook/automorai/courier-settings';
 const COURIER_PHONE_CHECK_API = 'https://n8n2.kingpurefood.com/webhook/automorai/courier/phone-check';
@@ -2326,7 +2328,7 @@ const Dashboard = () => {
                           <p style={{ color: '#718096', fontSize: '0.78rem', margin: '0 0 12px' }}>
                             Paste only the ID. Your website then sends page views, product views, add-to-cart, checkout and purchases automatically. Works right after you save — no rebuild needed. Leave blank if you don't use it.
                           </p>
-                          {(FB_PIXEL_CONFIG_ID || new URLSearchParams(window.location.search).get('fbpixel') === '1') && (
+                          {(FB_PIXEL_PUBLIC || new URLSearchParams(window.location.search).get('fbpixel') === '1') && (
                             <div style={{ margin: '0 0 14px', padding: '14px', borderRadius: '12px', background: '#f5f9ff', border: '1px solid #dbe7fb' }}>
                               <p style={{ fontWeight: 700, fontSize: '0.85rem', margin: '0 0 4px', color: '#1e3a5f' }}>Easiest: connect your Facebook</p>
                               <p style={{ fontSize: '0.76rem', color: '#5a6b85', margin: '0 0 10px' }}>
