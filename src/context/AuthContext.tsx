@@ -22,13 +22,18 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
+    // Keep the SAME user object while the email is unchanged. Supabase fires auth events on token refresh
+    // and tab focus; a new object each time re-ran every [user] effect in the Dashboard → dozens of
+    // backend calls → Google Sheets read quota (60/min) ran out and the site list failed to load.
+    const apply = (email: string | null | undefined) =>
+      setUser(prev => (email ? (prev?.email === email ? prev : { email }) : null));
     supabase.auth.getSession().then(({ data: { session } }) => {
-      setUser(session?.user?.email ? { email: session.user.email } : null);
+      apply(session?.user?.email);
       setIsLoading(false);
     });
 
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session: Session | null) => {
-      setUser(session?.user?.email ? { email: session.user.email } : null);
+      apply(session?.user?.email);
     });
 
     return () => {
