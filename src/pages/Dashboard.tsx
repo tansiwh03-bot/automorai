@@ -481,11 +481,31 @@ const Dashboard = () => {
       .catch(() => {});
   }, [user]);
 
+  // 'loading' | 'ok' | 'error' — never show the empty "Create Website" form unless the list really loaded
+  const [sitesState, setSitesState] = useState<'loading' | 'ok' | 'error'>('loading');
+  const [sitesReload, setSitesReload] = useState(0);
+
   useEffect(() => {
     if (!user?.email) return;
-    getAuthHeader().then(headers => fetch(`${MY_WEBSITES_API}?user_id=${encodeURIComponent(user.email)}`, { headers }))
-      .then(res => res.json())
+    let cancelled = false;
+    // Sheets read quota can briefly fail (429) → retry a few times before giving up
+    const load = async () => {
+      for (let attempt = 0; attempt < 4; attempt++) {
+        if (attempt) await new Promise(r => setTimeout(r, attempt * 4000));
+        if (cancelled) return null;
+        try {
+          const res = await fetch(`${MY_WEBSITES_API}?user_id=${encodeURIComponent(user.email)}`, { headers: await getAuthHeader() });
+          const data = await res.json();
+          if (res.ok && data && Array.isArray(data.sites)) return data;
+        } catch {}
+      }
+      return null;
+    };
+    load()
       .then(data => {
+        if (cancelled) return;
+        if (!data) { setSitesState('error'); return; }
+        setSitesState('ok');
         const sites: typeof mySites = data.sites || [];
         setMySites(sites);
         const s = sites.find(x => x.business_slug === currentSiteId) || sites[0];
@@ -497,9 +517,10 @@ const Dashboard = () => {
         setWebsiteResult({ url: s.website_url, business_name: s.business_name, site_id: s.business_slug,
           status: s.status === 'draft' ? 'draft' : 'active' });
       })
-      .catch(() => {});
+      .catch(() => { if (!cancelled) setSitesState('error'); });
+    return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.email, currentSiteId]);
+  }, [user?.email, currentSiteId, sitesReload]);
 
   useEffect(() => {
     if (fbCode && !connectedPage && user) {
@@ -2541,7 +2562,21 @@ const Dashboard = () => {
               </div>
             )}
 
-            {!websiteResult && (
+            {!websiteResult && sitesState !== 'ok' && (
+              <div style={{ background: '#ffffff', border: '1px solid #e4eaf3', borderRadius: '16px', padding: '28px', textAlign: 'center' }}>
+                {sitesState === 'loading' ? (
+                  <p style={{ margin: 0, color: '#5a6b85', fontSize: '0.9rem' }}>⏳ Loading your websites...</p>
+                ) : (
+                  <>
+                    <p style={{ margin: '0 0 12px', color: '#c44d4d', fontSize: '0.9rem' }}>Could not load your websites right now. Your websites are safe — please try again.</p>
+                    <button type="button" onClick={() => { setSitesState('loading'); setSitesReload(n => n + 1); }}
+                      style={{ ...btnStyle('#2563eb', 'white'), width: 'auto', padding: '8px 18px', margin: 0 }}>Try again</button>
+                  </>
+                )}
+              </div>
+            )}
+
+            {!websiteResult && sitesState === 'ok' && (
               <div style={{ background: '#ffffff', border: '1px solid #e4eaf3', borderRadius: '16px', padding: '28px' }}>
                 {websiteError && (
                   <div style={{ background: '#ffeded', border: '1px solid #c44d4d', borderRadius: '8px', padding: '12px', marginBottom: '16px', color: '#c44d4d', fontSize: '0.88rem' }}>❌ {websiteError}</div>
