@@ -583,19 +583,30 @@ const Dashboard = () => {
     );
   }, [user]);
 
+  const inboxLoadedRef = useRef<{ email: string; t: number } | null>(null);
   useEffect(() => {
     if (activeTab !== 'inbox' || !user) return;
-    setInboxLoading(true); setInboxError('');
+    const prev = inboxLoadedRef.current;
+    const have = !!prev && prev.email === user.email;
+    if (have && Date.now() - prev!.t < 30000) return;
+    if (!have) setInboxLoading(true);
+    setInboxError('');
     getAuthHeader().then(headers =>
       fetch(`${INBOX_API}?user_id=${encodeURIComponent(user.email)}`, { headers })
-        .then(r => r.json()).then(data => { setConversations(data.conversations || []); setInboxLoading(false); })
-        .catch(() => { setInboxError('Could not load conversations. Please try again.'); setInboxLoading(false); })
+        .then(r => r.json()).then(data => { setConversations(data.conversations || []); inboxLoadedRef.current = { email: user.email, t: Date.now() }; setInboxLoading(false); })
+        .catch(() => { if (!have) setInboxError('Could not load conversations. Please try again.'); setInboxLoading(false); })
     );
   }, [activeTab, user]);
 
+  // Smooth tabs: data already loaded for this shop shows at once; it is refreshed quietly in the background
+  // at most every 30 s (and right after any change the owner makes).
+  const loadedRef = useRef<{ products?: { slug: string; t: number }; orders?: { slug: string; t: number }; inbox?: { email: string; t: number } }>({});
+  const isFresh = (k: 'products' | 'orders') => { const x = loadedRef.current[k]; return !!x && x.slug === currentSiteId && Date.now() - x.t < 30000; };
+
   useEffect(() => {
     if ((activeTab !== 'products' && activeTab !== 'stock' && activeTab !== 'home' && activeTab !== 'assistant') || !currentSiteId) return;
-    loadProducts();
+    if (!isFresh('products')) loadProducts();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab, currentSiteId]);
 
   useEffect(() => {
@@ -615,7 +626,8 @@ const Dashboard = () => {
 
   useEffect(() => {
     if (!['orders', 'reports', 'home', 'customers', 'assistant', 'courier'].includes(activeTab) || !currentSiteId) return;
-    loadOrders();
+    if (!isFresh('orders')) loadOrders();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab, currentSiteId]);
 
   // A draft is never deployed, so its preview HTML is regenerated on demand (no deploy happens).
@@ -637,32 +649,73 @@ const Dashboard = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab, isDraftSite, currentSiteId]);
 
+  // Free address <name>.automorai.com
+  const [subInfo, setSubInfo] = useState<{ name: string; url: string; live: boolean; suggestion: string } | null>(null);
+  const [subName, setSubName] = useState('');
+  const [subBusy, setSubBusy] = useState(false);
+  const [subMsg, setSubMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  useEffect(() => {
+    if (activeTab !== 'website' || !currentSiteId) return;
+    let cancelled = false;
+    setSubMsg(null);
+    if (subInfo && (subInfo as any).__slug === currentSiteId) return () => { cancelled = true; };
+    (async () => {
+      try {
+        const res = await fetch(`${SUBDOMAIN_API}/status?business_slug=${encodeURIComponent(currentSiteId)}`, { headers: await getAuthHeader() });
+        const d = await res.json();
+        if (!cancelled && d && d.success) { setSubInfo({ ...d, __slug: currentSiteId }); setSubName(d.name || d.suggestion || ''); }
+      } catch {}
+    })();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab, currentSiteId]);
+  const handleClaimSub = async () => {
+    const name = subName.trim().toLowerCase();
+    if (!/^[a-z0-9](?:[a-z0-9-]{1,28}[a-z0-9])$/.test(name)) { setSubMsg({ ok: false, text: 'Use 3-30 letters, numbers or "-". Example: 3ffashion' }); return; }
+    setSubBusy(true); setSubMsg(null);
+    try {
+      const res = await fetch(`${SUBDOMAIN_API}/claim`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(await getAuthHeader()) },
+        body: JSON.stringify({ business_slug: currentSiteId, name }) });
+      const d = await res.json();
+      if (d.success) { setSubInfo(prev => prev ? { ...prev, name: d.name, url: d.url } : { name: d.name, url: d.url, live: true, suggestion: '' });
+        setSubMsg({ ok: true, text: d.unchanged ? 'This is already your address.' : 'Saved! Your shop address is ready (it can take 1-2 minutes to open the first time).' }); }
+      else setSubMsg({ ok: false, text: d.error || 'Could not save. Please try again.' });
+    } catch { setSubMsg({ ok: false, text: 'Connection error. Please try again.' }); }
+    setSubBusy(false);
+  };
+
   if (!user) return <p style={{ color: 'white' }}>Please login</p>;
 
   const loadProducts = async () => {
-    setProductsLoading(true);
+    const slug = currentSiteId;
+    const have = loadedRef.current.products?.slug === slug;   // same shop already on screen → refresh quietly
+    if (!have) setProductsLoading(true);
     try {
-      const res = await fetch(`${PRODUCTS_API}?business_slug=${encodeURIComponent(currentSiteId)}`, {
+      const res = await fetch(`${PRODUCTS_API}?business_slug=${encodeURIComponent(slug)}`, {
         headers: await getAuthHeader(),
       });
       const data = await res.json();
-      setProducts(data.success && Array.isArray(data.products) ? data.products : []);
-    } catch { setProducts([]); }
+      if (data.success && Array.isArray(data.products)) { setProducts(data.products); loadedRef.current.products = { slug, t: Date.now() }; }
+      else if (!have) setProducts([]);
+    } catch { if (!have) setProducts([]); }
     setProductsLoading(false);
   };
 
   const loadOrders = async () => {
-    setOrdersLoading(true);
+    const slug = currentSiteId;
+    const have = loadedRef.current.orders?.slug === slug;
+    if (!have) setOrdersLoading(true);
     try {
-      const res = await fetch(`${ORDERS_API}?business_slug=${encodeURIComponent(currentSiteId)}`, {
+      const res = await fetch(`${ORDERS_API}?business_slug=${encodeURIComponent(slug)}`, {
         headers: await getAuthHeader(),
       });
       const data = await res.json();
-      const list = data.success && Array.isArray(data.orders) ? data.orders : [];
-      setOrders(list);
-      loadPhoneRisks(list);
-      loadBookings();
-    } catch { setOrders([]); }
+      if (data.success && Array.isArray(data.orders)) {
+        setOrders(data.orders); loadedRef.current.orders = { slug, t: Date.now() };
+        loadPhoneRisks(data.orders);
+        loadBookings();
+      } else if (!have) setOrders([]);
+    } catch { if (!have) setOrders([]); }
     setOrdersLoading(false);
   };
 
@@ -844,39 +897,6 @@ const Dashboard = () => {
     setReplySending(false);
   };
 
-  // Free address <name>.automorai.com
-  const [subInfo, setSubInfo] = useState<{ name: string; url: string; live: boolean; suggestion: string } | null>(null);
-  const [subName, setSubName] = useState('');
-  const [subBusy, setSubBusy] = useState(false);
-  const [subMsg, setSubMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  useEffect(() => {
-    if (activeTab !== 'website' || !currentSiteId) return;
-    let cancelled = false;
-    setSubInfo(null); setSubMsg(null);
-    (async () => {
-      try {
-        const res = await fetch(`${SUBDOMAIN_API}/status?business_slug=${encodeURIComponent(currentSiteId)}`, { headers: await getAuthHeader() });
-        const d = await res.json();
-        if (!cancelled && d && d.success) { setSubInfo(d); setSubName(d.name || d.suggestion || ''); }
-      } catch {}
-    })();
-    return () => { cancelled = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeTab, currentSiteId]);
-  const handleClaimSub = async () => {
-    const name = subName.trim().toLowerCase();
-    if (!/^[a-z0-9](?:[a-z0-9-]{1,28}[a-z0-9])$/.test(name)) { setSubMsg({ ok: false, text: 'Use 3-30 letters, numbers or "-". Example: 3ffashion' }); return; }
-    setSubBusy(true); setSubMsg(null);
-    try {
-      const res = await fetch(`${SUBDOMAIN_API}/claim`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(await getAuthHeader()) },
-        body: JSON.stringify({ business_slug: currentSiteId, name }) });
-      const d = await res.json();
-      if (d.success) { setSubInfo(prev => prev ? { ...prev, name: d.name, url: d.url } : { name: d.name, url: d.url, live: true, suggestion: '' });
-        setSubMsg({ ok: true, text: d.unchanged ? 'This is already your address.' : 'Saved! Your shop address is ready (it can take 1-2 minutes to open the first time).' }); }
-      else setSubMsg({ ok: false, text: d.error || 'Could not save. Please try again.' });
-    } catch { setSubMsg({ ok: false, text: 'Connection error. Please try again.' }); }
-    setSubBusy(false);
-  };
 
   const loadWebsiteSettings = async () => {
     setSettingsLoading(true);
