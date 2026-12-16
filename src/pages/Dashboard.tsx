@@ -106,7 +106,17 @@ interface Order {
   delivery_location: string; delivery_charge: number;
   created_at: string;
   source?: string; woo_order_id?: string;
+  items?: OrderItem[];
 }
+interface OrderItem { product_id?: string; product_name: string; price?: number; quantity: number; selected_size?: string; selected_color?: string; }
+// one order can hold several products (one cart checkout); older orders have one product only
+const orderLines = (o: Order): OrderItem[] => (o.items && o.items.length)
+  ? o.items
+  : [{ product_name: o.product_title, price: o.product_price, quantity: Number(o.quantity) || 1, selected_size: o.selected_size, selected_color: o.selected_color }];
+const orderTotal = (o: Order) => (Number(o.product_price) || 0) * (Number(o.quantity) || 1) + (Number(o.delivery_charge) || 0);
+// cash the courier must collect: nothing when the customer already paid by bKash / Nagad / bank
+const orderCod = (o: Order) => ((o.payment_method || 'cod') === 'cod' ? orderTotal(o) : 0);
+const orderItemText = (o: Order) => orderLines(o).map(l => `${l.product_name}${[l.selected_size, l.selected_color].filter(Boolean).length ? ' (' + [l.selected_size, l.selected_color].filter(Boolean).join('/') + ')' : ''} x${l.quantity}`).join(', ');
 
 // ─── UI Helpers & Styles ──────────────────────────────────────────────────────
 const inputStyle: React.CSSProperties = {
@@ -776,7 +786,7 @@ const Dashboard = () => {
     if (/(month|30 ?day)/.test(q)) { const l = inDays(30); return `Last 30 days: ${l.length} orders, ${taka(sumSales(l))} in sales.`; }
     if (/(best|top|most)[^.]*(sell|sold|product)|which product/.test(q)) {
       const m: Record<string, { u: number; s: number }> = {};
-      live(orders).forEach(o => { const k = o.product_title || 'Unknown'; m[k] = m[k] || { u: 0, s: 0 }; m[k].u += Number(o.quantity) || 1; m[k].s += amt(o); });
+      live(orders).forEach(o => orderLines(o).forEach(l => { const k = l.product_name || 'Unknown'; m[k] = m[k] || { u: 0, s: 0 }; m[k].u += Number(l.quantity) || 1; m[k].s += o.items && o.items.length ? (Number(l.price) || 0) * (Number(l.quantity) || 1) : amt(o); }));
       const top = Object.entries(m).sort((a, b) => b[1].s - a[1].s).slice(0, 3);
       if (!top.length) return 'No sales yet, so there is no best-selling product.';
       return 'Best sellers: ' + top.map(([n, v]) => `${n} (${v.u} sold, ${taka(v.s)})`).join('; ') + '.';
@@ -1234,7 +1244,7 @@ const Dashboard = () => {
 
   const handleSendToCourier = async (o: Order) => {
     if (!courierConfigured.steadfast) { alert('First save your Steadfast API keys in Settings → Courier Integration.'); return; }
-    if (!window.confirm(`Book this parcel with Steadfast?\n${o.customer_name}, ${o.customer_phone}\nCOD ৳${o.product_price * o.quantity + (o.delivery_charge || 0)}`)) return;
+    if (!window.confirm(`Book this parcel with Steadfast?\n${o.customer_name}, ${o.customer_phone}\nCOD ৳${orderCod(o)}${orderCod(o) === 0 ? ' (already paid by ' + (o.payment_method || '') + ')' : ''}`)) return;
     setBookingOrderId(o.id);
     try {
       const res = await fetch(COURIER_BOOK_API, {
@@ -1243,8 +1253,8 @@ const Dashboard = () => {
         body: JSON.stringify({
           business_slug: currentSiteId, order_id: o.id,
           recipient_name: o.customer_name, recipient_phone: o.customer_phone, recipient_address: o.customer_address,
-          cod_amount: o.product_price * o.quantity + (o.delivery_charge || 0),
-          item_description: `${o.product_title} (x${o.quantity})`,
+          cod_amount: orderCod(o),
+          item_description: orderItemText(o).slice(0, 250),
         }),
       });
       const d = await res.json();
@@ -1315,8 +1325,8 @@ const Dashboard = () => {
         body: JSON.stringify({
           provider: 'pathao', business_slug: currentSiteId, order_id: o.id,
           recipient_name: o.customer_name, recipient_phone: o.customer_phone, recipient_address: o.customer_address,
-          cod_amount: o.product_price * o.quantity + (o.delivery_charge || 0),
-          item_description: `${o.product_title} (x${o.quantity})`,
+          cod_amount: orderCod(o),
+          item_description: orderItemText(o).slice(0, 250),
           store_id: Number(geoSel.store), recipient_city: Number(geoSel.city),
           recipient_zone: Number(geoSel.zone), recipient_area: geoSel.area ? Number(geoSel.area) : undefined,
         }),
@@ -3421,7 +3431,7 @@ const Dashboard = () => {
               <option value="cancelled">Cancelled</option>
             </select>
             <button className="amr-btn" onClick={() => {
-              const rows = orders.map(o => [String(o.id || '').slice(-5), o.customer_name || '', o.customer_phone || '', o.product_title || '', o.product_price * o.quantity + (o.delivery_charge || 0), o.status || ''].map(x => `"${String(x).replace(/"/g, '""')}"`).join(','));
+              const rows = orders.map(o => [String(o.id || '').slice(-5), o.customer_name || '', o.customer_phone || '', orderItemText(o), orderTotal(o), o.status || ''].map(x => `"${String(x).replace(/"/g, '""')}"`).join(','));
               const csv = 'Order,Customer,Phone,Product,Total,Status\n' + rows.join('\n');
               const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'orders.csv'; a.click();
             }}>↓ Export</button>
@@ -3453,8 +3463,12 @@ const Dashboard = () => {
                         <div style={{ fontSize: '0.72rem', color: '#8794a8' }}>{(() => { try { return new Date(o.created_at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }); } catch { return ''; } })()}</div>
                       </td>
                       <td style={{ padding: '12px' }}>
-                        <div style={{ fontWeight: 600 }}>{o.product_title}</div>
-                        <div style={{ fontSize: '0.75rem', color: '#718096' }}>{o.selected_size} {o.selected_color} (x{o.quantity})
+                        {o.items && o.items.length > 1 ? (
+                          <div>{o.items.map((l, k) => (
+                            <div key={k} style={{ fontWeight: 600, fontSize: '0.84rem' }}>{l.product_name} <span style={{ fontWeight: 400, color: '#718096', fontSize: '0.75rem' }}>{[l.selected_size, l.selected_color].filter(Boolean).join(' ')} (x{l.quantity})</span></div>
+                          ))}<div style={{ fontSize: '0.7rem', color: '#2563eb', fontWeight: 700 }}>{o.items.reduce((s, l) => s + (Number(l.quantity) || 1), 0)} items · one parcel</div></div>
+                        ) : <div style={{ fontWeight: 600 }}>{o.product_title}</div>}
+                        <div style={{ fontSize: '0.75rem', color: '#718096' }}>{o.items && o.items.length > 1 ? '' : `${o.selected_size || ''} ${o.selected_color || ''} (x${o.quantity})`}
                           {o.source === 'woocommerce' && <span title={o.woo_order_id ? `WooCommerce order #${o.woo_order_id}` : 'WooCommerce order'} style={{ marginLeft: '6px', background: '#f3e8ff', color: '#7c3aed', borderRadius: '6px', padding: '1px 6px', fontSize: '0.68rem', fontWeight: 700 }}>WooCommerce{o.woo_order_id ? ` #${o.woo_order_id}` : ''}</span>}
                           {o.source === 'manual' && <span style={{ marginLeft: '6px', background: '#eef2f8', color: '#5e6d88', borderRadius: '6px', padding: '1px 6px', fontSize: '0.68rem', fontWeight: 700 }}>Manual</span>}
                         </div>
@@ -3560,7 +3574,7 @@ const Dashboard = () => {
             style={{ background: '#13161f', border: '1px solid #2a2f45', borderRadius: '14px', padding: '22px', width: '100%', maxWidth: '440px', maxHeight: '90vh', overflowY: 'auto' }}>
             <div style={{ fontWeight: 700, fontSize: '1.05rem', marginBottom: '4px', color: '#fff' }}>🚚 Book with Pathao</div>
             <div style={{ color: '#718096', fontSize: '0.8rem', marginBottom: '16px' }}>
-              {pathaoOrder.customer_name} · {pathaoOrder.customer_phone} · COD ৳{pathaoOrder.product_price * pathaoOrder.quantity + (pathaoOrder.delivery_charge || 0)}
+              {pathaoOrder.customer_name} · {pathaoOrder.customer_phone} · COD ৳{orderCod(pathaoOrder)}
             </div>
             {geoLoading === 'loading' ? (
               <div style={{ color: '#718096', padding: '20px 0' }}>Loading Pathao locations…</div>

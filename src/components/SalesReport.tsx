@@ -9,6 +9,7 @@ import { AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid, ResponsiveContai
 
 export interface ReportOrder {
   id: string; product_title: string; product_price: number; quantity: number;
+  items?: { product_name: string; price?: number; quantity: number }[];
   payment_method: string; status: string; delivery_location: string; created_at: string;
 }
 
@@ -58,8 +59,10 @@ export default function SalesReport({ orders, loading }: { orders: ReportOrder[]
     const series = Object.entries(byDay).map(([d, v]) => ({ d, label: new Date(d + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }), ...v }));
     const prodMap: Record<string, { units: number; sales: number }> = {};
     cur.filter(o => o.status !== 'cancelled').forEach(o => {
-      const k = o.product_title || 'Unknown'; prodMap[k] = prodMap[k] || { units: 0, sales: 0 };
-      prodMap[k].units += o.quantity || 1; prodMap[k].sales += (o.product_price || 0) * (o.quantity || 1);
+      // a cart order holds several products: count each one on its own
+      const lines = o.items && o.items.length ? o.items.map(l => ({ k: l.product_name, u: Number(l.quantity) || 1, s: (Number(l.price) || 0) * (Number(l.quantity) || 1) }))
+        : [{ k: o.product_title, u: o.quantity || 1, s: (o.product_price || 0) * (o.quantity || 1) }];
+      lines.forEach(l => { const k = l.k || 'Unknown'; prodMap[k] = prodMap[k] || { units: 0, sales: 0 }; prodMap[k].units += l.u; prodMap[k].sales += l.s; });
     });
     const top = Object.entries(prodMap).map(([name, v]) => ({ name, ...v })).sort((a, b) => b.sales - a.sales).slice(0, 5);
     const count = (key: (o: ReportOrder) => string) => cur.reduce((m, o) => { const k = key(o); m[k] = (m[k] || 0) + 1; return m; }, {} as Record<string, number>);
