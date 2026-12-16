@@ -29,6 +29,7 @@ const NEW_ORDER_API = 'https://n8n2.kingpurefood.com/webhook/automorai/new-order
 const PRODUCTS_API = 'https://n8n2.kingpurefood.com/webhook/automorai/website-products';
 const SETTINGS_API = 'https://n8n2.kingpurefood.com/webhook/automorai/website-settings';
 const PIXEL_API = 'https://n8n2.kingpurefood.com/webhook/automorai/pixel';
+const FB_SETTINGS_API = 'https://n8n2.kingpurefood.com/webhook/automorai/fb-settings';
 // Meta app used ONLY for "Connect with Facebook" (pixel). Config = Facebook Login for Business configuration id.
 const FB_PIXEL_APP_ID = '858736313952564';
 const FB_PIXEL_CONFIG_ID = '2127147161259872';
@@ -585,6 +586,17 @@ const Dashboard = () => {
   }, [fbCode, connectedPage, user]);
 
   const inboxLoadedRef = useRef<{ email: string; t: number } | null>(null);
+  // Real Facebook state from the server: which page is connected and whether comment / Messenger auto-reply is on
+  useEffect(() => {
+    if (!user) return;
+    getAuthHeader().then(headers => fetch(FB_SETTINGS_API, { headers }).then(r => r.json()).then(d => {
+      if (!d || !d.success) return;
+      if (d.connected) {
+        setConnectedPage(prev => prev || (d.pages?.[0]?.page_name || 'Facebook Page'));
+        setCommentReply(!!d.comment_reply_enabled); setMessengerReply(!!d.messenger_reply_enabled);
+      }
+    }).catch(() => {}));
+  }, [user]);
   // One inbox call right after login: gives the WhatsApp page id AND pre-loads the Inbox tab (it is the slowest list)
   useEffect(() => {
     if (!user) return;
@@ -1349,12 +1361,20 @@ const Dashboard = () => {
       setActiveTab('marketing');
     };
 
-  const handleToggleChange = (type: 'comment' | 'messenger', value: boolean) => {
+  const handleToggleChange = async (type: 'comment' | 'messenger', value: boolean) => {
+    if (!connectedPage) { setStatus('Connect your Facebook page first — then you can turn auto-reply on or off.'); return; }
+    const prevC = commentReply, prevM = messengerReply;
     if (type === 'comment') setCommentReply(value); else setMessengerReply(value);
-    fetch(WEBHOOK_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ user_id: user.email,
-        comment_reply_enabled: type === 'comment' ? value : commentReply,
-        messenger_reply_enabled: type === 'messenger' ? value : messengerReply }) });
+    try {
+      const res = await fetch(`${FB_SETTINGS_API}/save`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(await getAuthHeader()) },
+        body: JSON.stringify(type === 'comment' ? { comment_reply_enabled: value } : { messenger_reply_enabled: value }) });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok || !d.success) throw new Error(d.error || 'Could not save');
+      setStatus(`✅ ${type === 'comment' ? 'Comment' : 'Messenger'} auto-reply ${value ? 'turned on' : 'turned off'}.`);
+    } catch (e) {
+      setCommentReply(prevC); setMessengerReply(prevM);
+      setStatus('❌ ' + (e instanceof Error ? e.message : 'Could not save. Please try again.'));
+    }
   };
 
   const handleWebsiteFormChange = (field: keyof WebsiteForm, value: string) =>
@@ -3471,6 +3491,7 @@ const Dashboard = () => {
                         <div style={{ fontSize: '0.75rem', color: '#718096' }}>{o.items && o.items.length > 1 ? '' : `${o.selected_size || ''} ${o.selected_color || ''} (x${o.quantity})`}
                           {o.source === 'woocommerce' && <span title={o.woo_order_id ? `WooCommerce order #${o.woo_order_id}` : 'WooCommerce order'} style={{ marginLeft: '6px', background: '#f3e8ff', color: '#7c3aed', borderRadius: '6px', padding: '1px 6px', fontSize: '0.68rem', fontWeight: 700 }}>WooCommerce{o.woo_order_id ? ` #${o.woo_order_id}` : ''}</span>}
                           {o.source === 'manual' && <span style={{ marginLeft: '6px', background: '#eef2f8', color: '#5e6d88', borderRadius: '6px', padding: '1px 6px', fontSize: '0.68rem', fontWeight: 700 }}>Manual</span>}
+                          {(o.source === 'whatsapp' || o.source === 'messenger' || o.source === 'chat') && <span title="The AI took this order in a chat" style={{ marginLeft: '6px', background: o.source === 'whatsapp' ? '#dcfce7' : o.source === 'messenger' ? '#e0e7ff' : '#fef3c7', color: o.source === 'whatsapp' ? '#15803d' : o.source === 'messenger' ? '#4338ca' : '#a16207', borderRadius: '6px', padding: '1px 6px', fontSize: '0.68rem', fontWeight: 700 }}>{o.source === 'whatsapp' ? 'WhatsApp AI' : o.source === 'messenger' ? 'Messenger AI' : 'Website chat'}</span>}
                         </div>
                       </td>
                       <td style={{ padding: '12px' }}>
