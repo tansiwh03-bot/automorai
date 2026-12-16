@@ -83,8 +83,8 @@ export function printOrderDocs(orders: ToolOrder[], kind: 'invoice' | 'slip', sh
   w.document.close();
 }
 
-export function OrderDrawer({ order, shop, onClose, onStatus, onSaveNote, courier }: {
-  order: ToolOrder; shop: ShopInfo; onClose: () => void;
+export function OrderDrawer({ order, shop, onClose, onStatus, onSaveNote, courier, actions }: {
+  order: ToolOrder; shop: ShopInfo; onClose: () => void; actions?: React.ReactNode;
   onStatus: (id: string, status: string) => void;
   onSaveNote: (id: string, note: string) => Promise<boolean>;
   courier?: { tracking_code: string; courier_status: string } | null;
@@ -135,6 +135,7 @@ export function OrderDrawer({ order, shop, onClose, onStatus, onSaveNote, courie
         {row('Payment', `${PAY[order.payment_method] || order.payment_method}${order.transaction_id ? ' · TrxID ' + order.transaction_id : ''}`)}
         {row('Courier collects', <b style={{ color: codDue(order) ? '#b45309' : '#15803d' }}>{codDue(order) ? tk(codDue(order)) : '৳0 (paid)'}</b>)}
         {courier && row('Courier', `${courier.tracking_code} · ${courier.courier_status || 'booked'}`)}
+        {!courier && actions && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>{actions}</div>}
 
         <div style={{ fontWeight: 800, color: '#12284c', margin: '18px 0 6px' }}>Customer</div>
         {row('Name', order.customer_name || '—')}

@@ -487,6 +487,8 @@ const Dashboard = () => {
   const [openOrderId,   setOpenOrderId]   = useState('');
   const [selOrders,     setSelOrders]     = useState<string[]>([]);
   const [bulkBusy,      setBulkBusy]      = useState('');
+  const [isNarrow,      setIsNarrow]      = useState(() => typeof window !== 'undefined' && window.innerWidth < 760);
+  useEffect(() => { const f = () => setIsNarrow(window.innerWidth < 760); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f); }, []);
   const [orderStatusFilter, setOrderStatusFilter] = useState('');
   const [createOrderOpen, setCreateOrderOpen] = useState(false);
   const [createSaving, setCreateSaving] = useState(false);
@@ -3569,7 +3571,31 @@ const Dashboard = () => {
               {bulkBusy && <span style={{ color: '#1d4ed8', fontSize: '0.8rem', fontWeight: 700 }}>{bulkBusy}</span>}
             </div>
           )}
-          {ordersLoading ? <div style={{ color: '#718096' }}>Loading orders...</div> : (
+          {ordersLoading ? <div style={{ color: '#718096' }}>Loading orders...</div> : isNarrow ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              {visibleOrders.length === 0 && <div style={{ color: '#8794a8', textAlign: 'center', padding: '20px' }}>No orders yet.</div>}
+              {visibleOrders.map(o => (
+                <div key={o.id} style={{ border: '1px solid #e4eaf3', borderRadius: '12px', padding: '12px', background: selOrders.includes(o.id) ? '#f5f8ff' : '#fff' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    <input type="checkbox" aria-label="Select order" checked={selOrders.includes(o.id)} onChange={e => setSelOrders(prev => e.target.checked ? [...prev, o.id] : prev.filter(x => x !== o.id))} />
+                    <button onClick={() => setOpenOrderId(o.id)} style={{ border: 0, background: 'none', padding: 0, fontWeight: 800, color: '#2563eb', fontSize: '0.92rem', cursor: 'pointer' }}>#{String(o.id || '').slice(-5).toUpperCase()} ›</button>
+                    <span style={{ fontSize: '0.72rem', color: '#8794a8' }}>{(() => { try { return new Date(o.created_at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }); } catch { return ''; } })()}</span>
+                    <span style={{ marginLeft: 'auto', fontWeight: 800, color: '#12284c' }}>৳{orderTotal(o).toLocaleString()}</span>
+                  </div>
+                  <div onClick={() => setOpenOrderId(o.id)} style={{ cursor: 'pointer', margin: '8px 0 8px 28px' }}>
+                    <div style={{ fontWeight: 650, color: '#17243b', fontSize: '0.88rem' }}>{orderItemText(o)}</div>
+                    <div style={{ fontSize: '0.8rem', color: '#52647d' }}>{o.customer_name} · {o.customer_phone}</div>
+                    <div style={{ fontSize: '0.75rem', color: '#8794a8' }}>{paymentLabels[o.payment_method] || o.payment_method}{bookings[o.id] ? ' · 🚚 ' + bookings[o.id].tracking_code : ''}{o.owner_note ? ' · 📝 note' : ''}</div>
+                  </div>
+                  <div style={{ marginLeft: '28px' }}>
+                    <select value={o.status} onChange={e => handleUpdateOrderStatus(o.id, e.target.value)} className="amr-input" style={{ padding: '6px 8px', maxWidth: '170px', color: statusColors[o.status] || '#12284c' }}>
+                      <option value="pending">Pending</option><option value="confirmed">Confirmed</option><option value="shipped">Shipped</option><option value="delivered">Delivered</option><option value="cancelled">Cancelled</option>
+                    </select>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.88rem' }}>
                 <thead>
@@ -3702,7 +3728,11 @@ const Dashboard = () => {
       {openOrder && (
         <OrderDrawer order={openOrder} shop={shopInfo} onClose={() => setOpenOrderId('')}
           onStatus={(id, st) => handleUpdateOrderStatus(id, st)} onSaveNote={handleSaveOrderNote}
-          courier={bookings[openOrder.id] || null} />
+          courier={bookings[openOrder.id] || null}
+          actions={openOrder.status !== 'cancelled' ? (<>
+            {courierConfigured.steadfast && <button className="amr-btn" disabled={bookingOrderId === openOrder.id} onClick={() => handleSendToCourier(openOrder)}>{bookingOrderId === openOrder.id ? '⏳ Booking…' : '🚚 Book Steadfast'}</button>}
+            {courierConfigured.pathao && <button className="amr-btn" onClick={() => { const o = openOrder; setOpenOrderId(''); openPathaoBooking(o); }}>🚚 Book Pathao</button>}
+          </>) : null} />
       )}
 
       {pathaoOrder && (
