@@ -720,7 +720,7 @@ const Dashboard = () => {
     setSubBusy(false);
   };
 
-  if (!user) return <p style={{ color: 'white' }}>Please login</p>;
+  if (!user) return <p style={{ color: '#12284c', padding: '24px' }}>Please log in.</p>;
 
   const loadProducts = async () => {
     const slug = currentSiteId;
@@ -1782,14 +1782,15 @@ const Dashboard = () => {
             const amt = (o: Order) => (Number(o.product_price) || 0) * (Number(o.quantity) || 1) + (Number(o.delivery_charge) || 0);
             const today = new Date().toDateString();
             const todayOrders = orders.filter(o => { try { return new Date(o.created_at).toDateString() === today; } catch { return false; } });
-            const todayRev = todayOrders.reduce((s, o) => s + amt(o), 0);
+            const notCancelled = (o: Order) => (o.status || '').toLowerCase() !== 'cancelled';
+            const todayRev = todayOrders.filter(notCancelled).reduce((s, o) => s + amt(o), 0);
             const pending = orders.filter(o => (o.status || '').toLowerCase() === 'pending').length;
             const lowStock = products.filter(p => Number(p.stock) <= 5 && Number(p.stock) > 0).length;
             const outStock = products.filter(p => Number(p.stock) === 0).length;
             const unread = conversations.length;
             const yKey = new Date(Date.now() - 86400000).toDateString();
             const yOrders = orders.filter(o => { try { return new Date(o.created_at).toDateString() === yKey; } catch { return false; } });
-            const yRev = yOrders.reduce((s, o) => s + amt(o), 0);
+            const yRev = yOrders.filter(notCancelled).reduce((s, o) => s + amt(o), 0);
             const custCount = new Set(orders.map(o => (o.customer_phone || o.customer_name || '').trim()).filter(Boolean)).size;
             const trend = (now: number, before: number) => { if (!before) return null; const p = Math.round(((now - before) / before) * 100); return { p, up: p >= 0 }; };
             const revTrend = trend(todayRev, yRev); const ordTrend = trend(todayOrders.length, yOrders.length);
@@ -1813,7 +1814,7 @@ const Dashboard = () => {
             return (
               <>
                 <div className="amr-stats4" style={{ marginBottom: '18px' }}>
-                  <Stat label="Today's Revenue" ico="৳" value={`৳${todayRev.toLocaleString()}`} tr={revTrend} foot={`${todayOrders.length} orders today`} />
+                  <Stat label="Today's Revenue" ico="৳" value={`৳${todayRev.toLocaleString()}`} tr={revTrend} foot={`${todayOrders.filter(notCancelled).length} orders today (cancelled not counted)`} />
                   <Stat label="Total Orders" ico="🛍️" value={String(orders.length)} tr={ordTrend} foot={ordersLoading ? 'Loading…' : 'All time'} />
                   <Stat label="Customers" ico="👥" value={String(custCount)} foot="Unique buyers" />
                   <Stat label="Products" ico="📦" value={String(products.length)} foot={lowStock + outStock > 0 ? <span style={{ color: '#d98a20' }}>⚠ {lowStock + outStock} low in stock</span> : 'In stock'} />
@@ -3425,10 +3426,10 @@ const Dashboard = () => {
             const out = products.filter(p => (p.stock || 0) <= 0);
             const totalUnits = products.reduce((s, p) => s + (p.stock || 0), 0);
             const sum = [
-              { label: 'Total products', value: products.length, color: '#c3c7d4' },
-              { label: 'Healthy stock', value: inStock, color: '#4ade80' },
-              { label: `Low stock (≤${LOW_STOCK})`, value: low.length, color: '#fbbf24' },
-              { label: 'Out of stock', value: out.length, color: '#f87171' },
+              { label: 'Total products', value: products.length, color: '#12284c' },
+              { label: 'Healthy stock', value: inStock, color: '#15803d' },
+              { label: `Low stock (≤${LOW_STOCK})`, value: low.length, color: '#b45309' },
+              { label: 'Out of stock', value: out.length, color: '#b91c1c' },
             ];
             const stockCell = (p: Product) => {
               const id = p.product_id || '';
@@ -3471,13 +3472,13 @@ const Dashboard = () => {
                     </div>
                   ))}
                 </div>
-                <div style={{ fontSize: '0.82rem', color: '#718096', marginBottom: 22 }}>Total units in stock: <b style={{ color: '#c3c7d4' }}>{totalUnits.toLocaleString('en-IN')}</b></div>
+                <div style={{ fontSize: '0.82rem', color: '#718096', marginBottom: 22 }}>Total units in stock: <b style={{ color: '#12284c' }}>{totalUnits.toLocaleString('en-IN')}</b></div>
 
                 {(low.length > 0 || out.length > 0) && (
-                  <div style={{ background: '#1c1710', border: '1px solid #4a3a12', borderRadius: 14, padding: 18, marginBottom: 24 }}>
-                    <h3 style={{ margin: '0 0 12px', fontSize: '1rem', color: '#fbbf24' }}>⚠️ Needs restock ({low.length + out.length})</h3>
+                  <div style={{ background: '#fff8eb', border: '1px solid #f5d9a8', borderRadius: 14, padding: 18, marginBottom: 24 }}>
+                    <h3 style={{ margin: '0 0 12px', fontSize: '1rem', color: '#b45309' }}>⚠️ Needs restock ({low.length + out.length})</h3>
                     {[...out, ...low].map(p => (
-                      <div key={p.product_id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 0', borderBottom: '1px solid #2a2415', flexWrap: 'wrap' }}>
+                      <div key={p.product_id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 0', borderBottom: '1px solid #f1e3c6', flexWrap: 'wrap' }}>
                         <div style={{ flex: 1, minWidth: 140 }}>
                           <div style={{ fontWeight: 600 }}>{p.title}</div>
                           <div style={{ fontSize: '0.75rem', color: '#718096' }}>{(p.stock || 0) <= 0 ? 'Out of stock' : `Only ${p.stock} left`}</div>
@@ -3488,7 +3489,7 @@ const Dashboard = () => {
                   </div>
                 )}
 
-                <h3 style={{ margin: '0 0 12px', fontSize: '1rem', color: '#c3c7d4' }}>All products</h3>
+                <h3 style={{ margin: '0 0 12px', fontSize: '1rem', color: '#12284c' }}>All products</h3>
                 <div style={{ overflowX: 'auto' }}>
                   <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.88rem' }}>
                     <thead>
@@ -3505,7 +3506,7 @@ const Dashboard = () => {
                             <div style={{ fontWeight: 600 }}>{p.title}</div>
                             {p.category && <div style={{ fontSize: '0.72rem', color: '#718096' }}>{p.category}</div>}
                           </td>
-                          <td style={{ padding: '12px', color: '#c3c7d4' }}>৳{p.price}</td>
+                          <td style={{ padding: '12px', color: '#29405f' }}>৳{p.price}</td>
                           <td style={{ padding: '12px' }}>{stockCell(p)}</td>
                         </tr>
                       ))}
@@ -3618,7 +3619,7 @@ const Dashboard = () => {
                             const pa = r.courier?.pathao;
                             if (pa?.status === 'ok' && pa.rating) {
                               const g = pa.rating.toLowerCase();
-                              const tone = /excellent|good/.test(g) ? ['#16301c', '#8fe388'] : /moderate|average|medium/.test(g) ? ['#3a2e14', '#ffcf5c'] : /risk|bad|fraud|poor|fake/.test(g) ? ['#3a1416', '#c44d4d'] : ['#eef2f8', '#718096'];
+                              const tone = /excellent|good/.test(g) ? ['#dcfce7', '#15803d'] : /moderate|average|medium/.test(g) ? ['#fef3c7', '#a16207'] : /risk|bad|fraud|poor|fake/.test(g) ? ['#fee2e2', '#b91c1c'] : ['#eef2f8', '#718096'];
                               live.push(chip(tone[0], tone[1], 'Pathao: ' + pa.rating.replace(/_/g, ' '), 'Customer rating from Pathao (all Pathao merchants), checked with your Pathao account', 'pa'));
                             } else if (pa?.status === 'unavailable') live.push(chip('#eef2f8', '#718096', 'Pathao: n/a', pa.note || 'Pathao did not answer', 'pa'));
                             const sfc = r.courier?.steadfast;
@@ -3630,9 +3631,9 @@ const Dashboard = () => {
                             } else if (sfc?.status === 'unavailable') live.push(chip('#eef2f8', '#718096', 'Steadfast: n/a', sfc.note || 'Steadfast did not answer', 'sf'));
                             if (!r.found) return live.length ? <>{live}</> : null;
                             const m = {
-                              high:   { bg: '#3a1416', fg: '#c44d4d', t: `⚠️ ${r.returned}/${r.total} returned` },
-                              medium: { bg: '#3a2e14', fg: '#ffcf5c', t: `${r.returned}/${r.total} returned` },
-                              good:   { bg: '#16301c', fg: '#8fe388', t: `✓ ${r.delivered}/${r.total} delivered` },
+                              high:   { bg: '#fee2e2', fg: '#b91c1c', t: `⚠️ ${r.returned}/${r.total} returned` },
+                              medium: { bg: '#fef3c7', fg: '#a16207', t: `${r.returned}/${r.total} returned` },
+                              good:   { bg: '#dcfce7', fg: '#15803d', t: `✓ ${r.delivered}/${r.total} delivered` },
                               low_data: { bg: '#eef2f8', fg: '#718096', t: `${r.delivered}✓ ${r.returned}✗ (new)` },
                             }[r.risk] || { bg: '#eef2f8', fg: '#718096', t: `${r.delivered}✓ ${r.returned}✗` };
                             return <>{chip(m.bg, m.fg, m.t, `Automorai history: ${r.delivered} delivered, ${r.returned} returned (${r.return_rate}% return rate)`, 'own')}{live}</>;
@@ -3663,7 +3664,7 @@ const Dashboard = () => {
                       <td style={{ padding: '12px' }}>
                         {bookings[o.id] ? (
                           <div style={{ fontSize: '0.75rem' }}>
-                            <div style={{ color: '#8fe388', fontWeight: 600 }}>🚚 Booked</div>
+                            <div style={{ color: '#15803d', fontWeight: 600 }}>🚚 Booked</div>
                             <div style={{ color: '#12284c' }}>{bookings[o.id].tracking_code}</div>
                             <div style={{ color: '#718096', fontSize: '0.68rem' }}>{bookings[o.id].courier_status}</div>
                           </div>
