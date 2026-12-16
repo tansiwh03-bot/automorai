@@ -100,6 +100,7 @@ interface Product {
   product_id?: string; business_slug: string; title: string; description: string; category?: string;
   price: number; original_price?: number; images: string[]; sizes: string[]; colors: string[];
   stock: number; is_active?: boolean;
+  variant_stock?: Record<string, number>;   // "M|Red": 3 — stock per size/colour; empty = one stock for the product
 }
 interface Order {
   id: string; site_id: string; product_title: string; product_price: number;
@@ -472,6 +473,7 @@ const Dashboard = () => {
   const [productSaving,   setProductSaving]   = useState(false);
   const [productError,    setProductError]    = useState('');
   const [sizeInput,       setSizeInput]       = useState('');
+  const [vsOn,            setVsOn]            = useState(false);
   const [colorInput,      setColorInput]      = useState('');
   const [imageInput,      setImageInput]      = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -850,8 +852,8 @@ const Dashboard = () => {
     try {
       const url = editingProductId ? `${PRODUCTS_API}/update` : `${PRODUCTS_API}/add`;
       const body = editingProductId
-        ? { ...productForm, product_id: editingProductId, business_slug: currentSiteId }
-        : { ...productForm, business_slug: currentSiteId };
+        ? { ...productForm, variant_stock: vsOn ? (productForm.variant_stock || {}) : {}, product_id: editingProductId, business_slug: currentSiteId }
+        : { ...productForm, variant_stock: vsOn ? (productForm.variant_stock || {}) : {}, business_slug: currentSiteId };
       const res = await fetch(url, {
         method: 'POST', headers: { 'Content-Type': 'application/json', ...(await getAuthHeader()) },
         body: JSON.stringify(body),
@@ -894,7 +896,9 @@ const Dashboard = () => {
     setProductForm({
       business_slug: currentSiteId, title: p.title, description: p.description || '', category: p.category || '',
       price: p.price, original_price: p.original_price || 0, images: p.images || [], sizes: p.sizes || [], colors: p.colors || [], stock: p.stock,
+      variant_stock: p.variant_stock || {},
     });
+    setVsOn(!!p.variant_stock && Object.keys(p.variant_stock).length > 0);
     setShowAddProduct(true);
   };
 
@@ -2595,7 +2599,7 @@ const Dashboard = () => {
                   🗑️ Remove all sample products
                 </button>
               )}
-              <button onClick={() => { setEditingProductId(null); setProductForm({ business_slug: currentSiteId, title: '', description: '', category: '', price: 0, original_price: 0, images: [], sizes: [], colors: [], stock: 10 }); setShowAddProduct(true); }} style={{ ...btnStyle('#2563eb', 'white'), width: 'auto', padding: '10px 20px', margin: 0 }}>
+              <button onClick={() => { setEditingProductId(null); setProductForm({ business_slug: currentSiteId, title: '', description: '', category: '', price: 0, original_price: 0, images: [], sizes: [], colors: [], stock: 10, variant_stock: {} }); setVsOn(false); setShowAddProduct(true); }} style={{ ...btnStyle('#2563eb', 'white'), width: 'auto', padding: '10px 20px', margin: 0 }}>
                 + Add Product
               </button>
             </div>
@@ -2679,9 +2683,42 @@ const Dashboard = () => {
                   </div>
                 </FormField>
 
+                {(productForm.sizes.length > 0 || productForm.colors.length > 0) && (
+                  <label style={{ display: 'flex', gap: '8px', alignItems: 'center', fontSize: '0.85rem', color: '#29405f', margin: '6px 0 10px', cursor: 'pointer' }}>
+                    <input type="checkbox" checked={vsOn} onChange={e => setVsOn(e.target.checked)} />
+                    Track stock for each size / colour
+                  </label>
+                )}
+                {vsOn && (productForm.sizes.length > 0 || productForm.colors.length > 0) ? (() => {
+                  const ss = productForm.sizes.length ? productForm.sizes : [''];
+                  const cs = productForm.colors.length ? productForm.colors : [''];
+                  const vs = productForm.variant_stock || {};
+                  const setV = (k: string, v: string) => {
+                    const next = { ...vs, [k]: Math.max(0, parseInt(v) || 0) };
+                    const sum = ss.flatMap(a => cs.map(b => next[a + '|' + b] || 0)).reduce((x, y) => x + y, 0);
+                    setProductForm({ ...productForm, variant_stock: next, stock: sum });
+                  };
+                  const total = ss.flatMap(a => cs.map(b => vs[a + '|' + b] || 0)).reduce((x, y) => x + y, 0);
+                  return (
+                    <FormField label={`Stock by size / colour (total ${total})`}>
+                      <div style={{ overflowX: 'auto' }}>
+                        <table style={{ borderCollapse: 'collapse', fontSize: '0.82rem' }}>
+                          <thead><tr><th style={{ padding: '4px 8px' }}></th>{cs.map(c => <th key={c} style={{ padding: '4px 8px', color: '#5e6d88', fontWeight: 600 }}>{c || 'Qty'}</th>)}</tr></thead>
+                          <tbody>{ss.map(a => (
+                            <tr key={a}><td style={{ padding: '4px 8px', fontWeight: 700, color: '#29405f' }}>{a || 'Qty'}</td>
+                              {cs.map(b => <td key={b} style={{ padding: '3px' }}><input type="number" min={0} value={vs[a + '|' + b] ?? 0} onChange={e => setV(a + '|' + b, e.target.value)}
+                                style={{ width: '64px', padding: '6px', border: '1px solid #dbe3f0', borderRadius: '7px', textAlign: 'center' }} /></td>)}
+                            </tr>))}</tbody>
+                        </table>
+                      </div>
+                      <div style={{ fontSize: '0.75rem', color: '#8794a8', marginTop: '6px' }}>Customers can only buy a size/colour that has stock. Sold-out ones show crossed out on your website.</div>
+                    </FormField>
+                  );
+                })() : (
                 <FormField label="Stock Quantity">
                   <input type="number" value={productForm.stock} onChange={e => setProductForm({ ...productForm, stock: parseInt(e.target.value) || 0 })} style={inputStyle} />
                 </FormField>
+                )}
 
                 <div style={{ display: 'flex', gap: '10px', marginTop: '20px' }}>
                   <button onClick={handleSaveProduct} disabled={productSaving} style={{ ...btnStyle('#2563eb', 'white'), flex: 1, margin: 0 }}>
@@ -3392,6 +3429,18 @@ const Dashboard = () => {
             ];
             const stockCell = (p: Product) => {
               const id = p.product_id || '';
+              if (p.variant_stock && Object.keys(p.variant_stock).length) {
+                const cur = p.stock || 0;
+                const badge = cur <= 0 ? { t: 'Out', c: '#f87171' } : cur <= LOW_STOCK ? { t: 'Low', c: '#fbbf24' } : { t: 'OK', c: '#4ade80' };
+                const parts = Object.entries(p.variant_stock).map(([k, v]) => `${k.split('|').filter(Boolean).join('/')}: ${v}`).join(' · ');
+                return (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: '0.68rem', fontWeight: 700, color: badge.c, border: `1px solid ${badge.c}55`, borderRadius: 999, padding: '1px 8px' }}>{badge.t}</span>
+                    <span title={parts} style={{ fontSize: '0.75rem', color: '#5e6d88', maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{cur} · {parts}</span>
+                    <button onClick={() => { handleEditProduct(p); setActiveTab('products'); }} style={{ background: '#eef2f8', color: '#2563eb', border: '1px solid #e4eaf3', borderRadius: 8, padding: '6px 10px', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer' }}>Edit sizes</button>
+                  </div>
+                );
+              }
               const cur = p.stock || 0;
               const edited = stockEdit[id];
               const changed = edited !== undefined && String(cur) !== edited;
