@@ -83,6 +83,10 @@
       "dest": "/ecommerce-website-cost-bangladesh.html"
     },
     {
+      "src": "/cod-return-calculator",
+      "dest": "/cod-return-calculator.html"
+    },
+    {
       "src": "/blog",
       "dest": "/blog.html"
     },

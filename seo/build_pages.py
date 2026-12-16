@@ -352,7 +352,8 @@ def main():
     for b in POSTS:
         with open(os.path.join(PUB, 'blog', b['slug'] + '.html'), 'w') as f: f.write(blog_post(b))
     today = datetime.date.today().isoformat()
-    urls = [('', '1.0')] + [(p['slug'], '0.8') for p in PAGES] + [('blog', '0.7')] + [('blog/' + b['slug'], '0.6') for b in POSTS]
+    TOOLS = ['cod-return-calculator']   # hand-written tool pages in public/ (not generated here)
+    urls = [('', '1.0')] + [(p['slug'], '0.8') for p in PAGES] + [(t, '0.8') for t in TOOLS] + [('blog', '0.7')] + [('blog/' + b['slug'], '0.6') for b in POSTS]
     with open(os.path.join(PUB, 'sitemap.xml'), 'w') as f:
         f.write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n')
         for u, pr in urls: f.write(f'  <url><loc>{SITE}/{u}</loc><lastmod>{today}</lastmod><priority>{pr}</priority></url>\n')
@@ -361,6 +362,7 @@ def main():
     # NEVER add cleanUrls, and never mix "rewrites" with "routes" (2026-11-17 outage).
     vp = os.path.join(ROOT, 'vercel.json'); v = json.load(open(vp)); v.pop('cleanUrls', None); v.pop('rewrites', None)
     v['routes'] = [{'src': '/', 'dest': '/home-v12.html'}] + [{'src': f'/{p["slug"]}', 'dest': f'/{p["slug"]}.html'} for p in PAGES] \
+                  + [{'src': f'/{t}', 'dest': f'/{t}.html'} for t in TOOLS] \
                   + [{'src': '/blog', 'dest': '/blog.html'}] + [{'src': f'/blog/{b["slug"]}', 'dest': f'/blog/{b["slug"]}.html'} for b in POSTS] \
                   + [{'handle': 'filesystem'}, {'src': '/.*', 'dest': '/index.html'}]
     with open(vp, 'w') as f: json.dump(v, f, indent=2); f.write('\n')
