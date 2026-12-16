@@ -3,6 +3,7 @@ import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabaseClient';
 import SalesReport from '../components/SalesReport';
 import { OrderDrawer, printOrderDocs } from '../components/OrderTools';
+import CatalogFeedCard from '../components/CatalogFeed';
 import BuilderBeta from '../builder/BuilderBeta';
 import { liveDesignKind } from '@/builder/api';
 import { LayoutDashboard, Inbox as InboxIcon, Globe, Package, Boxes, ShoppingBag, BarChart3, Bell, ChevronDown, Users, CreditCard, Sparkles, Plug, Truck, Megaphone, Workflow, Settings as SettingsIcon, LayoutTemplate } from 'lucide-react';
@@ -3024,6 +3025,7 @@ const Dashboard = () => {
           <div className="amr-eyebrow">Facebook ads</div>
           <h2 style={{ color: '#12284c', margin: '2px 0 4px', fontSize: '1.5rem', letterSpacing: '-0.4px' }}>Facebook Pixel</h2>
           <p className="amr-sub" style={{ margin: '0 0 18px' }}>Your website tells Facebook who visited, viewed, added to cart and bought — so your ads reach the right people.</p>
+          <CatalogFeedCard slug={currentSiteId} live={!isDraftSite && !!currentSiteId} target="facebook" />
           {!packages.includes('automation') ? (
             <div className="amr-card"><p style={{ margin: '0 0 12px', color: '#52647d' }}>Facebook Pixel is part of the Automation package.</p>
               <button className="amr-btn" onClick={() => { window.location.href = '/buy-package?package=automation'; }}>Buy Package</button></div>
@@ -3150,6 +3152,7 @@ const Dashboard = () => {
           <div className="amr-eyebrow">Google</div>
           <h2 style={{ color: '#12284c', margin: '2px 0 4px', fontSize: '1.5rem', letterSpacing: '-0.4px' }}>Google Analytics &amp; Tag Manager</h2>
           <p className="amr-sub" style={{ margin: '0 0 18px' }}>See your visitors and sales in Google. Paste only the ID — your website sends page views, product views, add-to-cart, checkout and purchases automatically.</p>
+          <CatalogFeedCard slug={currentSiteId} live={!isDraftSite && !!currentSiteId} target="google" />
           {!packages.includes('automation') ? (
             <div className="amr-card"><p style={{ margin: '0 0 12px', color: '#52647d' }}>Google Analytics is part of the Automation package.</p>
               <button className="amr-btn" onClick={() => { window.location.href = '/buy-package?package=automation'; }}>Buy Package</button></div>
