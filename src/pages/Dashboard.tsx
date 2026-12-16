@@ -6,9 +6,10 @@ import { OrderDrawer, printOrderDocs } from '../components/OrderTools';
 import CatalogFeedCard from '../components/CatalogFeed';
 import CouponsCard from '../components/CouponsCard';
 import AccountsTab from '../components/AccountsTab';
+import ConfirmOrders from '../components/ConfirmOrders';
 import BuilderBeta from '../builder/BuilderBeta';
 import { liveDesignKind } from '@/builder/api';
-import { LayoutDashboard, Inbox as InboxIcon, Globe, Package, Boxes, ShoppingBag, BarChart3, Bell, ChevronDown, Users, CreditCard, Sparkles, Plug, Truck, Megaphone, Workflow, Settings as SettingsIcon, LayoutTemplate, Wallet } from 'lucide-react';
+import { LayoutDashboard, Inbox as InboxIcon, Globe, Package, Boxes, ShoppingBag, BarChart3, Bell, ChevronDown, Users, CreditCard, Sparkles, Plug, Truck, Megaphone, Workflow, Settings as SettingsIcon, LayoutTemplate, Wallet, PhoneCall } from 'lucide-react';
 
 // Attaches the logged-in user's Supabase session token so backend endpoints can verify
 // the caller actually owns the business_slug being requested (see n8n "Verify Website Owner").
@@ -332,7 +333,7 @@ function InstallAppButton() {
 
 const Dashboard = () => {
   const { user, logout } = useAuth();
-  const [activeTab, setActiveTab] = useState<'home' | 'inbox' | 'website' | 'builder' | 'products' | 'stock' | 'orders' | 'courier' | 'customers' | 'assistant' | 'marketing' | 'google' | 'automations' | 'integrations' | 'settings' | 'billing' | 'reports' | 'accounts'>('home');
+  const [activeTab, setActiveTab] = useState<'home' | 'inbox' | 'website' | 'builder' | 'products' | 'stock' | 'orders' | 'courier' | 'customers' | 'assistant' | 'marketing' | 'google' | 'automations' | 'integrations' | 'settings' | 'billing' | 'reports' | 'accounts' | 'confirm'>('home');
   const [aiMessages, setAiMessages] = useState<{ role: 'user' | 'ai'; text: string }[]>([]);
   const [aiInput, setAiInput] = useState('');
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -668,7 +669,7 @@ const Dashboard = () => {
   }, [activeTab, user?.email]);
 
   useEffect(() => {
-    if (!['orders', 'reports', 'home', 'customers', 'assistant', 'courier', 'accounts'].includes(activeTab) || !currentSiteId) return;
+    if (!['orders', 'reports', 'home', 'customers', 'assistant', 'courier', 'accounts', 'confirm'].includes(activeTab) || !currentSiteId) return;
     if (!isFresh('orders')) loadOrders();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab, currentSiteId]);
@@ -1611,6 +1612,7 @@ const Dashboard = () => {
     { key: 'products' as const, label: 'Products', Icon: Package, group: 'Main menu' },
     { key: 'stock' as const, label: 'Inventory', Icon: Boxes, group: 'Main menu' },
     { key: 'orders' as const, label: 'Orders', Icon: ShoppingBag, group: 'Main menu' },
+    { key: 'confirm' as const, label: 'Confirm Orders', Icon: PhoneCall, group: 'Main menu' },
     { key: 'courier' as const, label: 'Courier & Delivery', Icon: Truck, group: 'Main menu' },
     { key: 'customers' as const, label: 'Customers', Icon: Users, group: 'Main menu' },
     { key: 'reports' as const, label: 'Analytics', Icon: BarChart3, group: 'Main menu' },
@@ -2817,6 +2819,12 @@ const Dashboard = () => {
       )}
 
       {/* ════════ CUSTOMERS TAB ════════ */}
+      {activeTab === 'confirm' && (
+        currentSiteId ? <ConfirmOrders slug={currentSiteId} orders={orders} risk={phoneRisk as unknown as Record<string, { risk?: string; returned?: number; total?: number }>}
+          onStatus={handleUpdateOrderStatus} authHeader={getAuthHeader} />
+          : <div style={{ padding: '32px 24px', color: '#718096' }}>Build your website first.</div>
+      )}
+
       {activeTab === 'accounts' && (
         currentSiteId ? <AccountsTab slug={currentSiteId} orders={orders} products={products} authHeader={getAuthHeader} goToProducts={() => setActiveTab('products')} />
           : <div style={{ padding: '32px 24px', color: '#718096' }}>Build your website first — your accounts will show here.</div>
