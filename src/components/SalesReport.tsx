@@ -11,6 +11,7 @@ export interface ReportOrder {
   id: string; product_title: string; product_price: number; quantity: number;
   items?: { product_name: string; price?: number; quantity: number }[]; discount?: number;
   payment_method: string; status: string; delivery_location: string; created_at: string;
+  source?: string; customer_reply?: string; call_outcome?: string;
 }
 
 const C = { surface: '#ffffff', border: '#e4eaf3', ink: '#17243b', ink2: '#40536f', muted: '#718096', series: '#2563eb', up: '#16a879', down: '#dc5555' };
@@ -66,7 +67,18 @@ export default function SalesReport({ orders, loading }: { orders: ReportOrder[]
     });
     const top = Object.entries(prodMap).map(([name, v]) => ({ name, ...v })).sort((a, b) => b.sales - a.sales).slice(0, 5);
     const count = (key: (o: ReportOrder) => string) => cur.reduce((m, o) => { const k = key(o); m[k] = (m[k] || 0) + 1; return m; }, {} as Record<string, number>);
-    return { cur: summarize(cur), prev: summarize(prev), series, top, status: count(o => o.status || 'pending'), pay: count(o => o.payment_method || 'cod'), loc: count(o => o.delivery_location === 'outside' ? 'Outside Dhaka' : 'Dhaka') };
+    // delivery success by channel / area / payment: delivered ÷ finished (delivered + cancelled); open orders shown apart
+    const rate = (key: (o: ReportOrder) => string) => {
+      const m: Record<string, { n: number; del: number; can: number }> = {};
+      cur.forEach(o => { const k = key(o); m[k] = m[k] || { n: 0, del: 0, can: 0 }; m[k].n++; if (o.status === 'delivered') m[k].del++; if (o.status === 'cancelled') m[k].can++; });
+      return Object.entries(m).map(([k, v]) => ({ k, ...v, rate: v.del + v.can ? Math.round((v.del / (v.del + v.can)) * 100) : null })).sort((a, b) => b.n - a.n);
+    };
+    const SRC: Record<string, string> = { website: 'Website', chat: 'Website chat', whatsapp: 'WhatsApp AI', messenger: 'Messenger AI', manual: 'Manual / phone', woocommerce: 'WooCommerce' };
+    const bySource = rate(o => SRC[o.source || 'website'] || o.source || 'Website');
+    const byArea = rate(o => o.delivery_location === 'outside' ? 'Outside Dhaka' : o.delivery_location === 'service' ? 'Bookings' : 'Dhaka');
+    const byPay = rate(o => PAY[o.payment_method] || o.payment_method || 'Cash on Delivery');
+    const byConfirm = rate(o => o.customer_reply === 'confirmed' || o.call_outcome === 'confirmed' ? 'Confirmed by call / WhatsApp' : 'Not confirmed');
+    return { cur: summarize(cur), prev: summarize(prev), series, top, bySource, byArea, byPay, byConfirm, status: count(o => o.status || 'pending'), pay: count(o => o.payment_method || 'cod'), loc: count(o => o.delivery_location === 'outside' ? 'Outside Dhaka' : 'Dhaka') };
   }, [orders, range]);
 
   if (loading) return <div style={{ color: C.muted, padding: 24 }}>Loading report...</div>;
@@ -160,7 +172,24 @@ export default function SalesReport({ orders, loading }: { orders: ReportOrder[]
         <Breakdown title="Delivery area" data={r.loc} />
       </div>
 
-      <div style={{ color: C.muted, fontSize: '0.78rem' }}>Sales = product price × quantity, without delivery charge. Cancelled orders are not counted as sales. Only orders from your Automorai website are included.</div>
+      <div style={{ ...card, marginBottom: 16, overflowX: 'auto' }}>
+        <div style={{ fontWeight: 700, marginBottom: 4 }}>Which orders really get delivered?</div>
+        <div style={{ color: C.muted, fontSize: '0.8rem', marginBottom: 12 }}>Delivery rate = delivered ÷ (delivered + cancelled). Orders still open are counted in "Orders" only. Low rates show where fake or risky orders come from.</div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 16 }}>
+          {([['By channel', r.bySource], ['By area', r.byArea], ['By payment', r.byPay], ['Called / confirmed first?', r.byConfirm]] as [string, typeof r.bySource][]).map(([t, rows]) => (
+            <div key={t}>
+              <div style={{ fontWeight: 650, fontSize: '0.85rem', color: C.ink2, marginBottom: 6 }}>{t}</div>
+              {rows.length === 0 ? <div style={{ color: C.muted, fontSize: '0.8rem' }}>No orders.</div> : rows.map(x => (
+                <div key={x.k} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: '0.84rem', padding: '4px 0', borderBottom: `1px solid ${C.border}` }}>
+                  <span style={{ color: C.ink2 }}>{x.k} <span style={{ color: C.muted }}>· {x.n} orders</span></span>
+                  <b style={{ color: x.rate === null ? C.muted : x.rate >= 80 ? C.up : x.rate >= 60 ? '#b45309' : C.down }}>{x.rate === null ? 'open' : x.rate + '%'}</b>
+                </div>))}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div style={{ color: C.muted, fontSize: '0.78rem' }}>Sales = product price × quantity, without delivery charge. Cancelled orders are not counted as sales. Orders from your website, chats, WooCommerce and manual orders are included.</div>
     </div>
   );
 }

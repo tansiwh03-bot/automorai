@@ -191,6 +191,9 @@ export default function AccountsTab({ slug, orders, products, authHeader, goToPr
         <Card l="Expenses" v={tk(calc.expenses)} s="ads, salary, rent…" />
         <Card l="Net profit" v={tk(calc.net)} c={calc.net >= 0 ? '#15803d' : '#b91c1c'} s="gross profit − expenses" />
         <Card l="Delivered (money earned)" v={tk(calc.delivered)} s={`On the way: ${tk(calc.pipeline)}`} />
+        {(() => { const ads = Object.entries(calc.byCat).filter(([k]) => /ad|boost|facebook/i.test(k)).reduce((x, [, v]) => x + v, 0);
+          const delivered = inP.filter(o => (o.status || '').toLowerCase() === 'delivered').length;
+          return ads > 0 ? <Card l="Ad cost per delivered order" v={delivered ? tk(ads / delivered) : '—'} s={`${tk(ads)} ads ÷ ${delivered} delivered`} /> : null; })()}
       </div>
 
       {tips.length > 0 && (
