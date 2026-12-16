@@ -5,9 +5,10 @@ import SalesReport from '../components/SalesReport';
 import { OrderDrawer, printOrderDocs } from '../components/OrderTools';
 import CatalogFeedCard from '../components/CatalogFeed';
 import CouponsCard from '../components/CouponsCard';
+import AccountsTab from '../components/AccountsTab';
 import BuilderBeta from '../builder/BuilderBeta';
 import { liveDesignKind } from '@/builder/api';
-import { LayoutDashboard, Inbox as InboxIcon, Globe, Package, Boxes, ShoppingBag, BarChart3, Bell, ChevronDown, Users, CreditCard, Sparkles, Plug, Truck, Megaphone, Workflow, Settings as SettingsIcon, LayoutTemplate } from 'lucide-react';
+import { LayoutDashboard, Inbox as InboxIcon, Globe, Package, Boxes, ShoppingBag, BarChart3, Bell, ChevronDown, Users, CreditCard, Sparkles, Plug, Truck, Megaphone, Workflow, Settings as SettingsIcon, LayoutTemplate, Wallet } from 'lucide-react';
 
 // Attaches the logged-in user's Supabase session token so backend endpoints can verify
 // the caller actually owns the business_slug being requested (see n8n "Verify Website Owner").
@@ -103,6 +104,7 @@ interface Product {
   product_id?: string; business_slug: string; title: string; description: string; category?: string;
   price: number; original_price?: number; images: string[]; sizes: string[]; colors: string[];
   stock: number; is_active?: boolean;
+  cost_price?: number;   // buying price — private, only the owner sees it
   variant_stock?: Record<string, number>;   // "M|Red": 3 — stock per size/colour; empty = one stock for the product
 }
 interface Order {
@@ -330,7 +332,7 @@ function InstallAppButton() {
 
 const Dashboard = () => {
   const { user, logout } = useAuth();
-  const [activeTab, setActiveTab] = useState<'home' | 'inbox' | 'website' | 'builder' | 'products' | 'stock' | 'orders' | 'courier' | 'customers' | 'assistant' | 'marketing' | 'google' | 'automations' | 'integrations' | 'settings' | 'billing' | 'reports'>('home');
+  const [activeTab, setActiveTab] = useState<'home' | 'inbox' | 'website' | 'builder' | 'products' | 'stock' | 'orders' | 'courier' | 'customers' | 'assistant' | 'marketing' | 'google' | 'automations' | 'integrations' | 'settings' | 'billing' | 'reports' | 'accounts'>('home');
   const [aiMessages, setAiMessages] = useState<{ role: 'user' | 'ai'; text: string }[]>([]);
   const [aiInput, setAiInput] = useState('');
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -645,7 +647,7 @@ const Dashboard = () => {
   const isFresh = (k: 'products' | 'orders') => { const x = loadedRef.current[k]; return !!x && x.slug === currentSiteId && Date.now() - x.t < 30000; };
 
   useEffect(() => {
-    if ((activeTab !== 'products' && activeTab !== 'stock' && activeTab !== 'home' && activeTab !== 'assistant') || !currentSiteId) return;
+    if ((activeTab !== 'products' && activeTab !== 'stock' && activeTab !== 'home' && activeTab !== 'assistant' && activeTab !== 'accounts') || !currentSiteId) return;
     if (!isFresh('products')) loadProducts();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab, currentSiteId]);
@@ -666,7 +668,7 @@ const Dashboard = () => {
   }, [activeTab, user?.email]);
 
   useEffect(() => {
-    if (!['orders', 'reports', 'home', 'customers', 'assistant', 'courier'].includes(activeTab) || !currentSiteId) return;
+    if (!['orders', 'reports', 'home', 'customers', 'assistant', 'courier', 'accounts'].includes(activeTab) || !currentSiteId) return;
     if (!isFresh('orders')) loadOrders();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab, currentSiteId]);
@@ -903,7 +905,11 @@ const Dashboard = () => {
       business_slug: currentSiteId, title: p.title, description: p.description || '', category: p.category || '',
       price: p.price, original_price: p.original_price || 0, images: p.images || [], sizes: p.sizes || [], colors: p.colors || [], stock: p.stock,
       variant_stock: p.variant_stock || {},
+      cost_price: undefined,
     });
+    // buying price is private → ask the owner-only accounts API for it
+    getAuthHeader().then(h => fetch(`https://n8n2.kingpurefood.com/webhook/automorai/accounts?business_slug=${encodeURIComponent(currentSiteId)}`, { headers: h }))
+      .then(r => r.json()).then(d => { const c = d && d.costs && p.product_id ? d.costs[p.product_id] : undefined; if (c) setProductForm(f => ({ ...f, cost_price: c })); }).catch(() => {});
     setVsOn(!!p.variant_stock && Object.keys(p.variant_stock).length > 0);
     setShowAddProduct(true);
   };
@@ -1608,6 +1614,7 @@ const Dashboard = () => {
     { key: 'courier' as const, label: 'Courier & Delivery', Icon: Truck, group: 'Main menu' },
     { key: 'customers' as const, label: 'Customers', Icon: Users, group: 'Main menu' },
     { key: 'reports' as const, label: 'Analytics', Icon: BarChart3, group: 'Main menu' },
+    { key: 'accounts' as const, label: 'Accounts (Profit)', Icon: Wallet, group: 'Main menu' },
     { key: 'marketing' as const, label: 'Facebook Pixel', Icon: Megaphone, group: 'Growth & tools' },
     { key: 'google' as const, label: 'Google Analytics', Icon: BarChart3, group: 'Growth & tools' },
     { key: 'automations' as const, label: 'AI & Automations', Icon: Workflow, group: 'Growth & tools' },
@@ -2690,6 +2697,9 @@ const Dashboard = () => {
                   </div>
                 </FormField>
 
+                <FormField label="Buying price ৳ (only you see this — used for profit)">
+                  <input type="number" min={0} value={productForm.cost_price ?? ''} onChange={e => setProductForm({ ...productForm, cost_price: e.target.value === '' ? undefined : Math.max(0, parseFloat(e.target.value) || 0) })} style={inputStyle} placeholder="e.g. 300" />
+                </FormField>
                 {(productForm.sizes.length > 0 || productForm.colors.length > 0) && (
                   <label style={{ display: 'flex', gap: '8px', alignItems: 'center', fontSize: '0.85rem', color: '#29405f', margin: '6px 0 10px', cursor: 'pointer' }}>
                     <input type="checkbox" checked={vsOn} onChange={e => setVsOn(e.target.checked)} />
@@ -2807,6 +2817,11 @@ const Dashboard = () => {
       )}
 
       {/* ════════ CUSTOMERS TAB ════════ */}
+      {activeTab === 'accounts' && (
+        currentSiteId ? <AccountsTab slug={currentSiteId} orders={orders} products={products} authHeader={getAuthHeader} goToProducts={() => setActiveTab('products')} />
+          : <div style={{ padding: '32px 24px', color: '#718096' }}>Build your website first — your accounts will show here.</div>
+      )}
+
       {activeTab === 'customers' && (
         <div style={{ padding: '32px 24px', maxWidth: '1100px', margin: '0 auto' }}>
           <div className="amr-eyebrow">Customer relationships</div>
