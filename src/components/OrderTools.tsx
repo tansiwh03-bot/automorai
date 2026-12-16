@@ -9,7 +9,7 @@ export interface ToolOrder {
   customer_name: string; customer_phone: string; customer_email: string; customer_address: string;
   payment_method: string; transaction_id: string; status: string;
   delivery_location: string; delivery_charge: number; created_at: string;
-  source?: string; items?: ToolOrderItem[]; owner_note?: string;
+  source?: string; items?: ToolOrderItem[]; owner_note?: string; customer_reply?: string;
 }
 export interface ShopInfo { name: string; url: string; }
 
@@ -134,6 +134,7 @@ export function OrderDrawer({ order, shop, onClose, onStatus, onSaveNote, courie
         {row('Total', <span style={{ color: '#2563eb', fontSize: '1rem' }}>{tk(total(order))}</span>)}
         {row('Payment', `${PAY[order.payment_method] || order.payment_method}${order.transaction_id ? ' · TrxID ' + order.transaction_id : ''}`)}
         {row('Courier collects', <b style={{ color: codDue(order) ? '#b45309' : '#15803d' }}>{codDue(order) ? tk(codDue(order)) : '৳0 (paid)'}</b>)}
+        {order.customer_reply && row('Customer on WhatsApp', <span style={{ color: order.customer_reply === 'confirmed' ? '#15803d' : '#b91c1c' }}>{order.customer_reply === 'confirmed' ? '✓ Confirmed the order' : '✗ Cancelled the order'}</span>)}
         {courier && row('Courier', `${courier.tracking_code} · ${courier.courier_status || 'booked'}`)}
         {!courier && actions && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>{actions}</div>}
 

@@ -111,7 +111,7 @@ interface Order {
   delivery_location: string; delivery_charge: number;
   created_at: string;
   source?: string; woo_order_id?: string;
-  items?: OrderItem[]; owner_note?: string;
+  items?: OrderItem[]; owner_note?: string; customer_reply?: string;
 }
 interface OrderItem { product_id?: string; product_name: string; price?: number; quantity: number; selected_size?: string; selected_color?: string; }
 // one order can hold several products (one cart checkout); older orders have one product only
@@ -3585,7 +3585,7 @@ const Dashboard = () => {
                   <div onClick={() => setOpenOrderId(o.id)} style={{ cursor: 'pointer', margin: '8px 0 8px 28px' }}>
                     <div style={{ fontWeight: 650, color: '#17243b', fontSize: '0.88rem' }}>{orderItemText(o)}</div>
                     <div style={{ fontSize: '0.8rem', color: '#52647d' }}>{o.customer_name} · {o.customer_phone}</div>
-                    <div style={{ fontSize: '0.75rem', color: '#8794a8' }}>{paymentLabels[o.payment_method] || o.payment_method}{bookings[o.id] ? ' · 🚚 ' + bookings[o.id].tracking_code : ''}{o.owner_note ? ' · 📝 note' : ''}</div>
+                    <div style={{ fontSize: '0.75rem', color: '#8794a8' }}>{paymentLabels[o.payment_method] || o.payment_method}{bookings[o.id] ? ' · 🚚 ' + bookings[o.id].tracking_code : ''}{o.owner_note ? ' · 📝 note' : ''}{o.customer_reply === 'confirmed' ? ' · ✓ customer confirmed' : o.customer_reply === 'cancelled' ? ' · ✗ customer cancelled' : ''}</div>
                   </div>
                   <div style={{ marginLeft: '28px' }}>
                     <select value={o.status} onChange={e => handleUpdateOrderStatus(o.id, e.target.value)} className="amr-input" style={{ padding: '6px 8px', maxWidth: '170px', color: statusColors[o.status] || '#12284c' }}>
@@ -3617,6 +3617,7 @@ const Dashboard = () => {
                       <td style={{ padding: '12px', whiteSpace: 'nowrap' }}>
                         <button onClick={() => setOpenOrderId(o.id)} title="Open order details" style={{ border: 0, background: 'none', padding: 0, cursor: 'pointer', fontWeight: 700, color: '#2563eb', fontSize: '0.88rem' }}>#{String(o.id || '').slice(-5).toUpperCase()} ›</button>
                         {o.owner_note && <div title={o.owner_note} style={{ fontSize: '0.68rem', color: '#a16207' }}>📝 note</div>}
+                        {o.customer_reply === 'confirmed' ? <div style={{ fontSize: '0.68rem', color: '#15803d', fontWeight: 700 }}>✓ customer confirmed</div> : o.customer_reply === 'cancelled' ? <div style={{ fontSize: '0.68rem', color: '#b91c1c', fontWeight: 700 }}>✗ customer cancelled</div> : null}
                         <div style={{ fontSize: '0.72rem', color: '#8794a8' }}>{(() => { try { return new Date(o.created_at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }); } catch { return ''; } })()}</div>
                       </td>
                       <td style={{ padding: '12px' }}>
