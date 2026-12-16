@@ -93,6 +93,7 @@ interface WebsiteSettings {
   fb_pixel_id: string;
   ga_id: string;
   gtm_id: string;
+  shop_mode?: string; booking_slots?: string; booking_capacity?: string; booking_days?: string; booking_closed?: string;
 }
 interface WebsiteForm {
   business_name: string; niche: string; whatsapp_number: string; accent_color: string;
@@ -111,7 +112,7 @@ interface Order {
   delivery_location: string; delivery_charge: number;
   created_at: string;
   source?: string; woo_order_id?: string;
-  items?: OrderItem[]; owner_note?: string; customer_reply?: string;
+  items?: OrderItem[]; owner_note?: string; customer_reply?: string; booking_date?: string; booking_time?: string;
 }
 interface OrderItem { product_id?: string; product_name: string; price?: number; quantity: number; selected_size?: string; selected_color?: string; }
 // one order can hold several products (one cart checkout); older orders have one product only
@@ -401,6 +402,7 @@ const Dashboard = () => {
     fb_pixel_id: '',
     ga_id: '',
     gtm_id: '',
+    shop_mode: 'shop', booking_slots: '', booking_capacity: '1', booking_days: '14', booking_closed: '',
   };
   const [showSettings,     setShowSettings]     = useState(false);
   const [websiteSettings,  setWebsiteSettings]  = useState<WebsiteSettings>(emptySettings);
@@ -3231,6 +3233,41 @@ const Dashboard = () => {
           ) : (
             <>
           <div className="amr-card amr-form" style={{ marginBottom: '16px' }}>
+            <h3 style={{ margin: '0 0 6px', fontSize: '0.98rem', color: '#12284c' }}>Business type</h3>
+            <p style={{ color: '#718096', fontSize: '0.78rem', margin: '0 0 12px' }}>Online shop = customers add products to cart and get home delivery. Bookings = for services (salon, parlour, doctor, tutor, repair…): customers pick a date and a time instead of delivery.</p>
+            <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginBottom: '12px' }}>
+              {[{ k: 'shop', t: '🛍️ Online shop' }, { k: 'booking', t: '📅 Bookings (services)' }].map(x => (
+                <button key={x.k} type="button" onClick={() => handleSettingsChange('shop_mode', x.k)}
+                  style={{ padding: '10px 16px', borderRadius: '10px', fontWeight: 700, cursor: 'pointer', border: (websiteSettings.shop_mode || 'shop') === x.k ? '2px solid #2563eb' : '1px solid #dbe3f0', background: (websiteSettings.shop_mode || 'shop') === x.k ? '#eef4ff' : '#fff', color: '#12284c' }}>{x.t}</button>
+              ))}
+            </div>
+            {websiteSettings.shop_mode === 'booking' && (<>
+              <FormField label="Times customers can book (comma separated)">
+                <input type="text" placeholder="10:00 AM, 11:00 AM, 12:00 PM, 3:00 PM, 4:00 PM, 5:00 PM" value={websiteSettings.booking_slots || ''}
+                  onChange={e => handleSettingsChange('booking_slots', e.target.value)} style={inputStyle} />
+              </FormField>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '10px' }}>
+                <FormField label="Bookings per time (staff / chairs)">
+                  <input type="number" min={1} max={50} value={websiteSettings.booking_capacity || '1'} onChange={e => handleSettingsChange('booking_capacity', e.target.value)} style={inputStyle} />
+                </FormField>
+                <FormField label="How many days ahead">
+                  <input type="number" min={1} max={60} value={websiteSettings.booking_days || '14'} onChange={e => handleSettingsChange('booking_days', e.target.value)} style={inputStyle} />
+                </FormField>
+              </div>
+              <FormField label="Closed days">
+                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                  {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(d => {
+                    const cur = (websiteSettings.booking_closed || '').split(',').map(x => x.trim()).filter(Boolean);
+                    const on = cur.includes(d);
+                    return <button key={d} type="button" onClick={() => handleSettingsChange('booking_closed', (on ? cur.filter(x => x !== d) : [...cur, d]).join(', '))}
+                      style={{ padding: '6px 10px', borderRadius: '8px', border: '1px solid #dbe3f0', background: on ? '#fee2e2' : '#fff', color: on ? '#b91c1c' : '#29405f', fontWeight: 700, cursor: 'pointer' }}>{d}</button>;
+                  })}
+                </div>
+              </FormField>
+              <p style={{ color: '#718096', fontSize: '0.78rem', margin: '4px 0 0' }}>Your products become services: each one is booked for a date and time, no delivery charge and no stock. A time is closed once it has as many bookings as you set above. Bookings appear in Orders with the date and time. After saving, open Website &amp; Store and press "Update to Latest Design" once.</p>
+            </>)}
+          </div>
+          <div className="amr-card amr-form" style={{ marginBottom: '16px' }}>
             <h3 style={{ margin: '0 0 6px', fontSize: '0.98rem', color: '#12284c' }}>Shop info (used by your chat assistant)</h3>
             {/* ── Shop Info (used by the chat assistant) ── */}
             <div style={{ marginBottom: '18px', paddingBottom: '18px', borderBottom: '1px solid #eef2f8' }}>
@@ -3626,7 +3663,7 @@ const Dashboard = () => {
                             <div key={k} style={{ fontWeight: 600, fontSize: '0.84rem' }}>{l.product_name} <span style={{ fontWeight: 400, color: '#718096', fontSize: '0.75rem' }}>{[l.selected_size, l.selected_color].filter(Boolean).join(' ')} (x{l.quantity})</span></div>
                           ))}<div style={{ fontSize: '0.7rem', color: '#2563eb', fontWeight: 700 }}>{o.items.reduce((s, l) => s + (Number(l.quantity) || 1), 0)} items · one parcel</div></div>
                         ) : <div style={{ fontWeight: 600 }}>{o.product_title}</div>}
-                        <div style={{ fontSize: '0.75rem', color: '#718096' }}>{o.items && o.items.length > 1 ? '' : `${o.selected_size || ''} ${o.selected_color || ''} (x${o.quantity})`}
+                        <div style={{ fontSize: '0.75rem', color: '#718096' }}>{o.items && o.items.length > 1 ? '' : o.booking_date ? `📅 ${o.booking_date} · ${o.booking_time || ''}` : `${o.selected_size || ''} ${o.selected_color || ''} (x${o.quantity})`}
                           {o.source === 'woocommerce' && <span title={o.woo_order_id ? `WooCommerce order #${o.woo_order_id}` : 'WooCommerce order'} style={{ marginLeft: '6px', background: '#f3e8ff', color: '#7c3aed', borderRadius: '6px', padding: '1px 6px', fontSize: '0.68rem', fontWeight: 700 }}>WooCommerce{o.woo_order_id ? ` #${o.woo_order_id}` : ''}</span>}
                           {o.source === 'manual' && <span style={{ marginLeft: '6px', background: '#eef2f8', color: '#5e6d88', borderRadius: '6px', padding: '1px 6px', fontSize: '0.68rem', fontWeight: 700 }}>Manual</span>}
                           {(o.source === 'whatsapp' || o.source === 'messenger' || o.source === 'chat') && <span title="The AI took this order in a chat" style={{ marginLeft: '6px', background: o.source === 'whatsapp' ? '#dcfce7' : o.source === 'messenger' ? '#e0e7ff' : '#fef3c7', color: o.source === 'whatsapp' ? '#15803d' : o.source === 'messenger' ? '#4338ca' : '#a16207', borderRadius: '6px', padding: '1px 6px', fontSize: '0.68rem', fontWeight: 700 }}>{o.source === 'whatsapp' ? 'WhatsApp AI' : o.source === 'messenger' ? 'Messenger AI' : 'Website chat'}</span>}
@@ -3668,7 +3705,7 @@ const Dashboard = () => {
                         </div>
                         {o.customer_email && <div style={{ fontSize: '0.72rem', color: '#718096' }}>{o.customer_email}</div>}
                         <div style={{ fontSize: '0.7rem', color: '#666' }}>{o.customer_address}</div>
-                        <div style={{ fontSize: '0.7rem', color: '#718096' }}>{o.delivery_location === 'outside' ? '🚴 Outside Dhaka' : '🚴 Dhaka'}</div>
+                        <div style={{ fontSize: '0.7rem', color: '#718096' }}>{o.delivery_location === 'service' ? '📅 Booking' : o.delivery_location === 'outside' ? '🚴 Outside Dhaka' : '🚴 Dhaka'}</div>
                       </td>
                       <td style={{ padding: '12px' }}>
                         <div>{paymentLabels[o.payment_method] || o.payment_method}</div>

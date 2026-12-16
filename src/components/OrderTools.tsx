@@ -9,7 +9,7 @@ export interface ToolOrder {
   customer_name: string; customer_phone: string; customer_email: string; customer_address: string;
   payment_method: string; transaction_id: string; status: string;
   delivery_location: string; delivery_charge: number; created_at: string;
-  source?: string; items?: ToolOrderItem[]; owner_note?: string; customer_reply?: string;
+  source?: string; items?: ToolOrderItem[]; owner_note?: string; customer_reply?: string; booking_date?: string; booking_time?: string;
 }
 export interface ShopInfo { name: string; url: string; }
 
@@ -40,7 +40,7 @@ function invoiceHtml(o: ToolOrder, shop: ShopInfo) {
   <div class="head"><div><div class="shop">${esc(shop.name)}</div>${shop.url ? `<div class="muted">${esc(shop.url.replace(/^https?:\/\//, ''))}</div>` : ''}</div>
   <div class="r"><div class="title">INVOICE</div><div class="muted">${esc(shortId(o.id))}</div><div class="muted">${esc(fdate(o.created_at))}</div></div></div>
   <div class="box"><div class="lbl">Bill to</div><b>${esc(o.customer_name)}</b><div>${esc(o.customer_phone)}</div>${o.customer_email ? `<div>${esc(o.customer_email)}</div>` : ''}<div>${esc(o.customer_address)}</div>
-  <div class="muted">${o.delivery_location === 'outside' ? 'Outside Dhaka' : 'Inside Dhaka'}</div></div>
+  <div class="muted">${o.booking_date ? 'Booking: ' + esc(o.booking_date) + ' ' + esc(o.booking_time || '') : o.delivery_location === 'outside' ? 'Outside Dhaka' : 'Inside Dhaka'}</div></div>
   <table><thead><tr><th>Item</th><th class="r">Qty</th><th class="r">Price</th><th class="r">Amount</th></tr></thead><tbody>${rows}</tbody></table>
   <table class="sum"><tr><td>Subtotal</td><td class="r">${tk(subtotal(o))}</td></tr><tr><td>Delivery</td><td class="r">${tk(o.delivery_charge)}</td></tr>
   <tr class="t"><td>Total</td><td class="r">${tk(total(o))}</td></tr>
@@ -142,7 +142,7 @@ export function OrderDrawer({ order, shop, onClose, onStatus, onSaveNote, courie
         {row('Name', order.customer_name || '—')}
         {row('Phone', order.customer_phone || '—')}
         {order.customer_email && row('Email', order.customer_email)}
-        {row('Area', order.delivery_location === 'outside' ? 'Outside Dhaka' : 'Inside Dhaka')}
+        {order.booking_date ? row('Booking', `📅 ${order.booking_date} · ${order.booking_time || ''}`) : row('Area', order.delivery_location === 'outside' ? 'Outside Dhaka' : 'Inside Dhaka')}
         <div style={{ fontSize: '0.86rem', color: '#17243b', padding: '8px 0', lineHeight: 1.5 }}>{order.customer_address}</div>
 
         <div style={{ fontWeight: 800, color: '#12284c', margin: '18px 0 6px' }}>Private note</div>
