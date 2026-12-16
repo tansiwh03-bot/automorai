@@ -7,6 +7,7 @@ import CatalogFeedCard from '../components/CatalogFeed';
 import CouponsCard from '../components/CouponsCard';
 import AccountsTab from '../components/AccountsTab';
 import ConfirmOrders from '../components/ConfirmOrders';
+import TeamCard from '../components/TeamCard';
 import BuilderBeta from '../builder/BuilderBeta';
 import { liveDesignKind } from '@/builder/api';
 import { LayoutDashboard, Inbox as InboxIcon, Globe, Package, Boxes, ShoppingBag, BarChart3, Bell, ChevronDown, Users, CreditCard, Sparkles, Plug, Truck, Megaphone, Workflow, Settings as SettingsIcon, LayoutTemplate, Wallet, PhoneCall } from 'lucide-react';
@@ -517,7 +518,7 @@ const Dashboard = () => {
 
   // The account's sites (and whether each is a free draft or live) come from the backend,
   // so the right view shows on any browser/device, not just the one that built the site.
-  const [mySites, setMySites] = useState<{ business_slug: string; business_name: string; website_url: string; status?: string }[]>([]);
+  const [mySites, setMySites] = useState<{ business_slug: string; business_name: string; website_url: string; status?: string; role?: string; owner_email?: string }[]>([]);
 
   useEffect(() => {
     if (!user?.email) return;
@@ -529,6 +530,13 @@ const Dashboard = () => {
 
   // 'loading' | 'ok' | 'error' — never show the empty "Create Website" form unless the list really loaded
   const [sitesState, setSitesState] = useState<'loading' | 'ok' | 'error'>('loading');
+  // staff (added by the owner in Settings → Team) only see their part of the Dashboard
+  const STAFF_TABS: Record<string, string[]> = { orders: ['confirm', 'orders', 'customers'], manager: ['confirm', 'orders', 'customers', 'products', 'stock'] };
+  const myRole = mySites.find(x => x.business_slug === currentSiteId)?.role || 'owner';
+  useEffect(() => {
+    if (myRole !== 'owner' && !(STAFF_TABS[myRole] || []).includes(activeTab)) setActiveTab('confirm');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [myRole, activeTab]);
   const [sitesReload, setSitesReload] = useState(0);
 
   useEffect(() => {
@@ -1625,6 +1633,7 @@ const Dashboard = () => {
     { key: 'settings' as const, label: 'Settings', Icon: SettingsIcon, group: 'Growth & tools' },
     { key: 'billing' as const, label: 'Billing', Icon: CreditCard, group: 'Growth & tools' },
   ];
+  const navShown = myRole === 'owner' ? navTabs : navTabs.filter(t => (STAFF_TABS[myRole] || []).includes(t.key));
   const curTab = navTabs.find(t => t.key === activeTab);
   const wsName = websiteResult?.business_name || (mySites[0]?.business_name) || 'My Store';
   const shopInfo = { name: wsName, url: websiteResult?.url || mySites.find(x => x.business_slug === currentSiteId)?.website_url || '' };
@@ -1706,7 +1715,7 @@ const Dashboard = () => {
           </div>
         </div>
         <div style={{ flex: '1 0 auto', padding: '0 12px' }}>
-          {navTabs.map((tab, idx) => {
+          {navShown.map((tab, idx) => {
             const on = activeTab === tab.key;
             const Ic = tab.Icon;
             const showGroup = idx === 0 || navTabs[idx - 1].group !== tab.group;
@@ -3291,6 +3300,7 @@ const Dashboard = () => {
               <p style={{ color: '#718096', fontSize: '0.78rem', margin: '4px 0 0' }}>Your products become services: each one is booked for a date and time, no delivery charge and no stock. A time is closed once it has as many bookings as you set above. Bookings appear in Orders with the date and time. After saving, open Website &amp; Store and press "Update to Latest Design" once.</p>
             </>)}
           </div>
+          <TeamCard slug={currentSiteId} authHeader={getAuthHeader} />
           <CouponsCard slug={currentSiteId} settings={websiteSettings as unknown as Record<string, unknown>} ready={settingsLoadedFor === currentSiteId} authHeader={getAuthHeader} />
           <div className="amr-card amr-form" style={{ marginBottom: '16px' }}>
             <h3 style={{ margin: '0 0 6px', fontSize: '0.98rem', color: '#12284c' }}>Shop info (used by your chat assistant)</h3>
