@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 
 const API = 'https://n8n2.kingpurefood.com/webhook/automorai/website-settings';
-type Coupon = { code: string; type: 'percent' | 'amount'; value: number; min_order: number; expires: string; active: boolean };
+type Coupon = { code: string; type: 'percent' | 'amount'; value: number; min_order: number; max_uses?: number; used?: number; expires: string; active: boolean };
 
 export default function CouponsCard({ slug, settings, ready, authHeader }: {
   slug: string; settings: Record<string, unknown>; ready: boolean; authHeader: () => Promise<Record<string, string>>;
@@ -54,6 +54,7 @@ export default function CouponsCard({ slug, settings, ready, authHeader }: {
             <label style={{ fontSize: '0.72rem', color: '#5e6d88' }}>Type<select style={inp} value={c.type} onChange={e => upd(i, 'type', e.target.value)}><option value="percent">% off</option><option value="amount">৳ off</option></select></label>
             <label style={{ fontSize: '0.72rem', color: '#5e6d88' }}>{c.type === 'percent' ? 'Percent (max 90)' : 'Taka'}<input style={inp} type="number" min={1} value={c.value || ''} onChange={e => upd(i, 'value', Number(e.target.value))} /></label>
             <label style={{ fontSize: '0.72rem', color: '#5e6d88' }}>Min. order ৳<input style={inp} type="number" min={0} value={c.min_order || ''} onChange={e => upd(i, 'min_order', Number(e.target.value))} placeholder="0" /></label>
+            <label style={{ fontSize: '0.72rem', color: '#5e6d88' }}>Max uses (0 = no limit)<input style={inp} type="number" min={0} value={c.max_uses || ''} onChange={e => upd(i, 'max_uses', Number(e.target.value))} placeholder="0" />{(c.used || 0) > 0 && <span style={{ display: 'block', color: c.max_uses && (c.used || 0) >= c.max_uses ? '#b91c1c' : '#15803d', fontWeight: 600 }}>Used {c.used}{c.max_uses ? ' / ' + c.max_uses : ''}</span>}</label>
             <label style={{ fontSize: '0.72rem', color: '#5e6d88' }}>Ends on (optional)<input style={inp} type="date" value={c.expires || ''} onChange={e => upd(i, 'expires', e.target.value)} /></label>
             <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
               <label style={{ fontSize: '0.78rem', color: '#29405f', display: 'flex', gap: '4px', alignItems: 'center' }}><input type="checkbox" checked={c.active} onChange={e => upd(i, 'active', e.target.checked)} />On</label>
