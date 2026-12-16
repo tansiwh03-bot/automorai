@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, Fragment } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabaseClient';
 import SalesReport from '../components/SalesReport';
+import { OrderDrawer, printOrderDocs } from '../components/OrderTools';
 import BuilderBeta from '../builder/BuilderBeta';
 import { liveDesignKind } from '@/builder/api';
 import { LayoutDashboard, Inbox as InboxIcon, Globe, Package, Boxes, ShoppingBag, BarChart3, Bell, ChevronDown, Users, CreditCard, Sparkles, Plug, Truck, Megaphone, Workflow, Settings as SettingsIcon, LayoutTemplate } from 'lucide-react';
@@ -25,6 +26,7 @@ const WEBSITE_UPDATE_API = 'https://n8n2.kingpurefood.com/webhook/automorai/upda
 const MY_WEBSITES_API = 'https://n8n2.kingpurefood.com/webhook/automorai/my-websites';
 const ORDERS_API = 'https://n8n2.kingpurefood.com/webhook/automorai/website-orders';
 const ORDER_STATUS_API = 'https://n8n2.kingpurefood.com/webhook/automorai/website-orders/update-status';
+const ORDER_NOTE_API = 'https://n8n2.kingpurefood.com/webhook/automorai/website-orders/update-note';
 const NEW_ORDER_API = 'https://n8n2.kingpurefood.com/webhook/automorai/new-order';
 const PRODUCTS_API = 'https://n8n2.kingpurefood.com/webhook/automorai/website-products';
 const SETTINGS_API = 'https://n8n2.kingpurefood.com/webhook/automorai/website-settings';
@@ -107,7 +109,7 @@ interface Order {
   delivery_location: string; delivery_charge: number;
   created_at: string;
   source?: string; woo_order_id?: string;
-  items?: OrderItem[];
+  items?: OrderItem[]; owner_note?: string;
 }
 interface OrderItem { product_id?: string; product_name: string; price?: number; quantity: number; selected_size?: string; selected_color?: string; }
 // one order can hold several products (one cart checkout); older orders have one product only
@@ -479,6 +481,9 @@ const Dashboard = () => {
   const [orders,        setOrders]        = useState<Order[]>([]);
   const [ordersLoading, setOrdersLoading] = useState(false);
   const [orderSearch,   setOrderSearch]   = useState('');
+  const [openOrderId,   setOpenOrderId]   = useState('');
+  const [selOrders,     setSelOrders]     = useState<string[]>([]);
+  const [bulkBusy,      setBulkBusy]      = useState('');
   const [orderStatusFilter, setOrderStatusFilter] = useState('');
   const [createOrderOpen, setCreateOrderOpen] = useState(false);
   const [createSaving, setCreateSaving] = useState(false);
@@ -1242,6 +1247,28 @@ const Dashboard = () => {
     } catch {}
   };
 
+  const handleSaveOrderNote = async (orderId: string, note: string) => {
+    try {
+      const res = await fetch(ORDER_NOTE_API, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(await getAuthHeader()) }, body: JSON.stringify({ order_id: orderId, note }) });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok || !d.success) return false;
+      setOrders(prev => prev.map(o => o.id === orderId ? { ...o, owner_note: d.note ?? note } : o));
+      return true;
+    } catch { return false; }
+  };
+  // change many orders at once (one request each — the server checks every order's owner and moves stock)
+  const handleBulkStatus = async (status: string) => {
+    const ids = selOrders.slice(); if (!ids.length || !status) return;
+    if (!window.confirm(`Mark ${ids.length} order(s) as "${status}"?`)) return;
+    const auth = await getAuthHeader(); let failed = 0;
+    for (let i = 0; i < ids.length; i++) {
+      setBulkBusy(`Updating ${i + 1} / ${ids.length}…`);
+      try { const r = await fetch(ORDER_STATUS_API, { method: 'POST', headers: { 'Content-Type': 'application/json', ...auth }, body: JSON.stringify({ order_id: ids[i], status }) }); if (!r.ok) failed++; } catch { failed++; }
+    }
+    setBulkBusy(''); setSelOrders([]); loadOrders(); loadProducts();
+    if (failed) alert(`${failed} order(s) could not be updated. Please try them again.`);
+  };
+
   // ── Courier booking (Steadfast) ──
   const [bookings, setBookings] = useState<Record<string, { tracking_code: string; consignment_id: string; courier_status: string; created_at: string }>>({});
   const [bookingOrderId, setBookingOrderId] = useState('');
@@ -1254,10 +1281,10 @@ const Dashboard = () => {
     } catch {}
   };
 
-  const handleSendToCourier = async (o: Order) => {
-    if (!courierConfigured.steadfast) { alert('First save your Steadfast API keys in Settings → Courier Integration.'); return; }
-    if (!window.confirm(`Book this parcel with Steadfast?\n${o.customer_name}, ${o.customer_phone}\nCOD ৳${orderCod(o)}${orderCod(o) === 0 ? ' (already paid by ' + (o.payment_method || '') + ')' : ''}`)) return;
-    setBookingOrderId(o.id);
+  const handleSendToCourier = async (o: Order, bulk = false): Promise<boolean> => {
+    if (!courierConfigured.steadfast) { alert('First save your Steadfast API keys in Settings → Courier Integration.'); return false; }
+    if (!bulk && !window.confirm(`Book this parcel with Steadfast?\n${o.customer_name}, ${o.customer_phone}\nCOD ৳${orderCod(o)}${orderCod(o) === 0 ? ' (already paid by ' + (o.payment_method || '') + ')' : ''}`)) return false;
+    setBookingOrderId(o.id); let ok = false;
     try {
       const res = await fetch(COURIER_BOOK_API, {
         method: 'POST',
@@ -1270,10 +1297,21 @@ const Dashboard = () => {
         }),
       });
       const d = await res.json();
-      if (d.success) { await loadBookings(); await handleUpdateOrderStatus(o.id, 'shipped'); }
-      else alert('Could not book: ' + (d.error || 'unknown error'));
-    } catch { alert('Could not reach the courier service. Try again.'); }
+      if (d.success) { ok = true; if (!bulk) { await loadBookings(); await handleUpdateOrderStatus(o.id, 'shipped'); } else { await fetch(ORDER_STATUS_API, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(await getAuthHeader()) }, body: JSON.stringify({ order_id: o.id, status: 'shipped' }) }).catch(() => {}); } }
+      else if (!bulk) alert('Could not book: ' + (d.error || 'unknown error'));
+    } catch { if (!bulk) alert('Could not reach the courier service. Try again.'); }
     setBookingOrderId('');
+    return ok;
+  };
+  const handleBulkSteadfast = async () => {
+    const list = orders.filter(o => selOrders.includes(o.id) && !bookings[o.id] && o.status !== 'cancelled');
+    if (!list.length) { alert('The selected orders are already booked or cancelled.'); return; }
+    const cod = list.reduce((s, o) => s + orderCod(o), 0);
+    if (!window.confirm(`Book ${list.length} parcel(s) with Steadfast?\nTotal to collect: ৳${cod.toLocaleString()}`)) return;
+    let done = 0;
+    for (let i = 0; i < list.length; i++) { setBulkBusy(`Booking ${i + 1} / ${list.length}…`); if (await handleSendToCourier(list[i], true)) done++; }
+    setBulkBusy(''); setSelOrders([]); await loadBookings(); loadOrders();
+    alert(`${done} of ${list.length} parcel(s) booked with Steadfast.`);
   };
 
   // ── Courier booking (Pathao) ──
@@ -1570,6 +1608,14 @@ const Dashboard = () => {
   ];
   const curTab = navTabs.find(t => t.key === activeTab);
   const wsName = websiteResult?.business_name || (mySites[0]?.business_name) || 'My Store';
+  const shopInfo = { name: wsName, url: websiteResult?.url || mySites.find(x => x.business_slug === currentSiteId)?.website_url || '' };
+  const visibleOrders = orders.filter(o => {
+    const q = orderSearch.trim().toLowerCase();
+    const matchQ = !q || (o.product_title || '').toLowerCase().includes(q) || (o.customer_name || '').toLowerCase().includes(q) || (o.customer_phone || '').includes(q) || String(o.id || '').toLowerCase().includes(q);
+    const matchS = !orderStatusFilter || (o.status || '').toLowerCase() === orderStatusFilter;
+    return matchQ && matchS;
+  });
+  const openOrder = openOrderId ? orders.find(o => o.id === openOrderId) || null : null;
   const wsInitials = (wsName.trim().split(/\s+/).map(w => w[0]).join('').slice(0, 2) || 'A').toUpperCase();
 
   return (
@@ -3456,11 +3502,26 @@ const Dashboard = () => {
               const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'orders.csv'; a.click();
             }}>↓ Export</button>
           </div>
+          {selOrders.length > 0 && (
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center', background: '#eef4ff', border: '1px solid #c7d7fe', borderRadius: '10px', padding: '10px 12px', marginBottom: '12px' }}>
+              <b style={{ color: '#1d4ed8', fontSize: '0.85rem' }}>{selOrders.length} selected</b>
+              <select disabled={!!bulkBusy} value="" onChange={e => handleBulkStatus(e.target.value)} className="amr-input" style={{ maxWidth: '170px', padding: '6px 8px' }}>
+                <option value="">Mark as…</option>
+                <option value="confirmed">Confirmed</option><option value="shipped">Shipped</option><option value="delivered">Delivered</option><option value="cancelled">Cancelled</option><option value="pending">Pending</option>
+              </select>
+              <button className="amr-btn" disabled={!!bulkBusy} onClick={() => printOrderDocs(orders.filter(o => selOrders.includes(o.id)), 'invoice', shopInfo)}>🧾 Invoices</button>
+              <button className="amr-btn" disabled={!!bulkBusy} onClick={() => printOrderDocs(orders.filter(o => selOrders.includes(o.id)), 'slip', shopInfo)}>📦 Packing slips</button>
+              {courierConfigured.steadfast && <button className="amr-btn" disabled={!!bulkBusy} onClick={handleBulkSteadfast}>🚚 Book Steadfast</button>}
+              <button className="amr-btn" disabled={!!bulkBusy} onClick={() => setSelOrders([])}>Clear</button>
+              {bulkBusy && <span style={{ color: '#1d4ed8', fontSize: '0.8rem', fontWeight: 700 }}>{bulkBusy}</span>}
+            </div>
+          )}
           {ordersLoading ? <div style={{ color: '#718096' }}>Loading orders...</div> : (
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.88rem' }}>
                 <thead>
                   <tr style={{ background: '#ffffff', borderBottom: '1px solid #e4eaf3', color: '#718096' }}>
+                    <th style={{ padding: '12px 4px 12px 12px', width: '28px' }}><input type="checkbox" aria-label="Select all" checked={visibleOrders.length > 0 && visibleOrders.every(o => selOrders.includes(o.id))} onChange={e => setSelOrders(e.target.checked ? visibleOrders.map(o => o.id) : [])} /></th>
                     <th style={{ padding: '12px' }}>Order</th>
                     <th style={{ padding: '12px' }}>Product</th>
                     <th style={{ padding: '12px' }}>Customer</th>
@@ -3471,15 +3532,12 @@ const Dashboard = () => {
                   </tr>
                 </thead>
                 <tbody>
-                  {orders.filter(o => {
-                    const q = orderSearch.trim().toLowerCase();
-                    const matchQ = !q || (o.product_title || '').toLowerCase().includes(q) || (o.customer_name || '').toLowerCase().includes(q) || (o.customer_phone || '').includes(q);
-                    const matchS = !orderStatusFilter || (o.status || '').toLowerCase() === orderStatusFilter;
-                    return matchQ && matchS;
-                  }).map(o => (
-                    <tr key={o.id} style={{ borderBottom: '1px solid #edf1f6' }}>
+                  {visibleOrders.map(o => (
+                    <tr key={o.id} style={{ borderBottom: '1px solid #edf1f6', background: selOrders.includes(o.id) ? '#f5f8ff' : undefined }}>
+                      <td style={{ padding: '12px 4px 12px 12px' }}><input type="checkbox" aria-label="Select order" checked={selOrders.includes(o.id)} onChange={e => setSelOrders(prev => e.target.checked ? [...prev, o.id] : prev.filter(x => x !== o.id))} /></td>
                       <td style={{ padding: '12px', whiteSpace: 'nowrap' }}>
-                        <div style={{ fontWeight: 700, color: '#2563eb' }}>#{String(o.id || '').slice(-5).toUpperCase()}</div>
+                        <button onClick={() => setOpenOrderId(o.id)} title="Open order details" style={{ border: 0, background: 'none', padding: 0, cursor: 'pointer', fontWeight: 700, color: '#2563eb', fontSize: '0.88rem' }}>#{String(o.id || '').slice(-5).toUpperCase()} ›</button>
+                        {o.owner_note && <div title={o.owner_note} style={{ fontSize: '0.68rem', color: '#a16207' }}>📝 note</div>}
                         <div style={{ fontSize: '0.72rem', color: '#8794a8' }}>{(() => { try { return new Date(o.created_at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }); } catch { return ''; } })()}</div>
                       </td>
                       <td style={{ padding: '12px' }}>
@@ -3587,6 +3645,12 @@ const Dashboard = () => {
         </div>
       )}
       </div>
+
+      {openOrder && (
+        <OrderDrawer order={openOrder} shop={shopInfo} onClose={() => setOpenOrderId('')}
+          onStatus={(id, st) => handleUpdateOrderStatus(id, st)} onSaveNote={handleSaveOrderNote}
+          courier={bookings[openOrder.id] || null} />
+      )}
 
       {pathaoOrder && (
         <div onClick={() => !pathaoBooking && setPathaoOrder(null)}
