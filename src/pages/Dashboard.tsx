@@ -766,6 +766,7 @@ const Dashboard = () => {
         setOrders(data.orders); loadedRef.current.orders = { slug, t: Date.now() };
         loadPhoneRisks(data.orders);
         loadBookings();
+        if (!courierConfigured.steadfast && !courierConfigured.pathao) loadCourierSettings();   // booking buttons need it (before: only after visiting Courier)
       } else if (!have) setOrders([]);
     } catch { if (!have) setOrders([]); }
     setOrdersLoading(false);
@@ -854,7 +855,7 @@ const Dashboard = () => {
     const auth = await getAuthHeader();
     for (const p of todo) {
       try {
-        const res = await fetch(`${COURIER_PHONE_CHECK_API}?phone=${encodeURIComponent(p)}`, { headers: auth });
+        const res = await fetch(`${COURIER_PHONE_CHECK_API}?phone=${encodeURIComponent(p)}${myRole !== 'owner' ? `&business_slug=${encodeURIComponent(currentSiteId)}` : ''}`, { headers: auth });
         const d = await res.json();
         if (d && d.success) setPhoneRisk(prev => ({ ...prev, [p]: d }));
       } catch { /* ignore; badge just won't show */ }
@@ -1137,7 +1138,8 @@ const Dashboard = () => {
 
   const loadCourierSettings = async () => {
     try {
-      const res = await fetch(COURIER_SETTINGS_API, { headers: await getAuthHeader() });
+      // staff see the shop owner's courier connection (the server checks they belong to this shop)
+      const res = await fetch(myRole === 'owner' ? COURIER_SETTINGS_API : `${COURIER_SETTINGS_API}?business_slug=${encodeURIComponent(currentSiteId)}`, { headers: await getAuthHeader() });
       const data = await res.json();
       if (data.success) {
         setCourierProvider((data.provider as 'none' | 'steadfast' | 'pathao') || 'none');
@@ -1352,7 +1354,7 @@ const Dashboard = () => {
 
   const fetchGeo = async (kind: string, id?: string | number): Promise<GeoItem[]> => {
     try {
-      const url = `${COURIER_PATHAO_GEO_API}?kind=${kind}${id != null ? `&id=${id}` : ''}`;
+      const url = `${COURIER_PATHAO_GEO_API}?kind=${kind}${id != null ? `&id=${id}` : ''}${myRole !== 'owner' ? `&business_slug=${encodeURIComponent(currentSiteId)}` : ''}`;
       const res = await fetch(url, { headers: await getAuthHeader() });
       const d = await res.json();
       return (d && d.success && Array.isArray(d.items)) ? d.items : [];
