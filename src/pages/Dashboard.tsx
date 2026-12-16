@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabaseClient';
 import SalesReport from '../components/SalesReport';
 import { OrderDrawer, printOrderDocs } from '../components/OrderTools';
 import CatalogFeedCard from '../components/CatalogFeed';
+import CouponsCard from '../components/CouponsCard';
 import BuilderBeta from '../builder/BuilderBeta';
 import { liveDesignKind } from '@/builder/api';
 import { LayoutDashboard, Inbox as InboxIcon, Globe, Package, Boxes, ShoppingBag, BarChart3, Bell, ChevronDown, Users, CreditCard, Sparkles, Plug, Truck, Megaphone, Workflow, Settings as SettingsIcon, LayoutTemplate } from 'lucide-react';
@@ -112,14 +113,14 @@ interface Order {
   delivery_location: string; delivery_charge: number;
   created_at: string;
   source?: string; woo_order_id?: string;
-  items?: OrderItem[]; owner_note?: string; customer_reply?: string; booking_date?: string; booking_time?: string;
+  items?: OrderItem[]; owner_note?: string; customer_reply?: string; booking_date?: string; booking_time?: string; discount?: number; coupon_code?: string;
 }
 interface OrderItem { product_id?: string; product_name: string; price?: number; quantity: number; selected_size?: string; selected_color?: string; }
 // one order can hold several products (one cart checkout); older orders have one product only
 const orderLines = (o: Order): OrderItem[] => (o.items && o.items.length)
   ? o.items
   : [{ product_name: o.product_title, price: o.product_price, quantity: Number(o.quantity) || 1, selected_size: o.selected_size, selected_color: o.selected_color }];
-const orderTotal = (o: Order) => (Number(o.product_price) || 0) * (Number(o.quantity) || 1) + (Number(o.delivery_charge) || 0);
+const orderTotal = (o: Order) => (Number(o.product_price) || 0) * (Number(o.quantity) || 1) - (Number(o.discount) || 0) + (Number(o.delivery_charge) || 0);
 // cash the courier must collect: nothing when the customer already paid by bKash / Nagad / bank
 const orderCod = (o: Order) => ((o.payment_method || 'cod') === 'cod' ? orderTotal(o) : 0);
 const orderItemText = (o: Order) => orderLines(o).map(l => `${l.product_name}${[l.selected_size, l.selected_color].filter(Boolean).length ? ' (' + [l.selected_size, l.selected_color].filter(Boolean).join('/') + ')' : ''} x${l.quantity}`).join(', ');
@@ -795,7 +796,7 @@ const Dashboard = () => {
   // AI Business Assistant — answers only from the store's real loaded orders/products. Never invents numbers.
   const answerAI = (qRaw: string): string => {
     const q = qRaw.toLowerCase();
-    const amt = (o: Order) => (Number(o.product_price) || 0) * (Number(o.quantity) || 1);
+    const amt = (o: Order) => (Number(o.product_price) || 0) * (Number(o.quantity) || 1) - (Number(o.discount) || 0);
     const now = Date.now(); const DAY = 86400000;
     const inDays = (d: number) => orders.filter(o => now - new Date(o.created_at).getTime() < d * DAY);
     const live = (list: Order[]) => list.filter(o => (o.status || '').toLowerCase() !== 'cancelled');
@@ -1783,7 +1784,7 @@ const Dashboard = () => {
           )}
 
           {currentSiteId && !isDraftSite && (() => {
-            const amt = (o: Order) => (Number(o.product_price) || 0) * (Number(o.quantity) || 1) + (Number(o.delivery_charge) || 0);
+            const amt = (o: Order) => orderTotal(o);
             const today = new Date().toDateString();
             const todayOrders = orders.filter(o => { try { return new Date(o.created_at).toDateString() === today; } catch { return false; } });
             const notCancelled = (o: Order) => (o.status || '').toLowerCase() !== 'cancelled';
@@ -2812,7 +2813,7 @@ const Dashboard = () => {
           <h2 style={{ color: '#12284c', margin: '2px 0 18px', fontSize: '1.5rem', letterSpacing: '-0.4px' }}>Customers</h2>
           {!currentSiteId ? <div className="amr-card" style={{ color: '#718096' }}>Build your website first — your customers will show here.</div> :
             ordersLoading ? <div className="amr-card" style={{ color: '#718096' }}>Loading customers…</div> : (() => {
-            const amt = (o: Order) => (Number(o.product_price) || 0) * (Number(o.quantity) || 1);
+            const amt = (o: Order) => (Number(o.product_price) || 0) * (Number(o.quantity) || 1) - (Number(o.discount) || 0);
             const map: Record<string, { name: string; phone: string; orders: number; spent: number; last: string }> = {};
             orders.forEach(o => {
               const key = (o.customer_phone || '').trim() || (o.customer_name || '').trim();
@@ -3267,6 +3268,7 @@ const Dashboard = () => {
               <p style={{ color: '#718096', fontSize: '0.78rem', margin: '4px 0 0' }}>Your products become services: each one is booked for a date and time, no delivery charge and no stock. A time is closed once it has as many bookings as you set above. Bookings appear in Orders with the date and time. After saving, open Website &amp; Store and press "Update to Latest Design" once.</p>
             </>)}
           </div>
+          <CouponsCard slug={currentSiteId} settings={websiteSettings as unknown as Record<string, unknown>} ready={settingsLoadedFor === currentSiteId} authHeader={getAuthHeader} />
           <div className="amr-card amr-form" style={{ marginBottom: '16px' }}>
             <h3 style={{ margin: '0 0 6px', fontSize: '0.98rem', color: '#12284c' }}>Shop info (used by your chat assistant)</h3>
             {/* ── Shop Info (used by the chat assistant) ── */}
@@ -3712,8 +3714,9 @@ const Dashboard = () => {
                         {o.transaction_id && <div style={{ fontSize: '0.72rem', color: '#12284c' }}>TrxID: {o.transaction_id}</div>}
                       </td>
                       <td style={{ padding: '12px', fontWeight: 700, color: '#2563eb' }}>
-                        ৳{o.product_price * o.quantity + (o.delivery_charge || 0)}
+                        ৳{orderTotal(o)}
                         <div style={{ fontSize: '0.68rem', color: '#718096', fontWeight: 400 }}>incl. ৳{o.delivery_charge || 0} delivery</div>
+                        {Number(o.discount) > 0 && <div style={{ fontSize: '0.68rem', color: '#15803d', fontWeight: 600 }}>🎟️ {o.coupon_code} −৳{o.discount}</div>}
                       </td>
                       <td style={{ padding: '12px' }}>
                         <select value={o.status} onChange={e => handleUpdateOrderStatus(o.id, e.target.value)}

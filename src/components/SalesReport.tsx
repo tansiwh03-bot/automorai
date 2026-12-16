@@ -9,7 +9,7 @@ import { AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid, ResponsiveContai
 
 export interface ReportOrder {
   id: string; product_title: string; product_price: number; quantity: number;
-  items?: { product_name: string; price?: number; quantity: number }[];
+  items?: { product_name: string; price?: number; quantity: number }[]; discount?: number;
   payment_method: string; status: string; delivery_location: string; created_at: string;
 }
 
@@ -26,7 +26,7 @@ const PAY: Record<string, string> = { cod: 'Cash on Delivery', bkash: 'bKash', n
 
 function summarize(list: ReportOrder[]) {
   const live = list.filter(o => o.status !== 'cancelled');
-  const sales = live.reduce((s, o) => s + (o.product_price || 0) * (o.quantity || 1), 0);
+  const sales = live.reduce((s, o) => s + (o.product_price || 0) * (o.quantity || 1) - (Number(o.discount) || 0), 0);
   const delivered = list.filter(o => o.status === 'delivered').length;
   return { orders: list.length, liveOrders: live.length, sales, avg: live.length ? sales / live.length : 0, delivered };
 }
@@ -54,7 +54,7 @@ export default function SalesReport({ orders, loading }: { orders: ReportOrder[]
     cur.forEach(o => {
       const k = dhakaDay(new Date(o.created_at)); if (!byDay[k]) return;
       byDay[k].orders += 1;
-      if (o.status !== 'cancelled') byDay[k].sales += (o.product_price || 0) * (o.quantity || 1);
+      if (o.status !== 'cancelled') byDay[k].sales += (o.product_price || 0) * (o.quantity || 1) - (Number(o.discount) || 0);
     });
     const series = Object.entries(byDay).map(([d, v]) => ({ d, label: new Date(d + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }), ...v }));
     const prodMap: Record<string, { units: number; sales: number }> = {};

@@ -9,7 +9,7 @@ export interface ToolOrder {
   customer_name: string; customer_phone: string; customer_email: string; customer_address: string;
   payment_method: string; transaction_id: string; status: string;
   delivery_location: string; delivery_charge: number; created_at: string;
-  source?: string; items?: ToolOrderItem[]; owner_note?: string; customer_reply?: string; booking_date?: string; booking_time?: string;
+  source?: string; items?: ToolOrderItem[]; owner_note?: string; customer_reply?: string; booking_date?: string; booking_time?: string; discount?: number; coupon_code?: string;
 }
 export interface ShopInfo { name: string; url: string; }
 
@@ -20,7 +20,7 @@ export const lines = (o: ToolOrder): ToolOrderItem[] => (o.items && o.items.leng
   ? o.items
   : [{ product_name: o.product_title, price: o.product_price, quantity: Number(o.quantity) || 1, selected_size: o.selected_size, selected_color: o.selected_color }];
 export const subtotal = (o: ToolOrder) => (Number(o.product_price) || 0) * (Number(o.quantity) || 1);
-export const total = (o: ToolOrder) => subtotal(o) + (Number(o.delivery_charge) || 0);
+export const total = (o: ToolOrder) => subtotal(o) - (Number(o.discount) || 0) + (Number(o.delivery_charge) || 0);
 export const codDue = (o: ToolOrder) => ((o.payment_method || 'cod') === 'cod' ? total(o) : 0);
 const tk = (n: number) => '৳' + (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('en-IN');
 const fdate = (d: string) => { try { return new Date(d).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch { return d || ''; } };
@@ -42,7 +42,7 @@ function invoiceHtml(o: ToolOrder, shop: ShopInfo) {
   <div class="box"><div class="lbl">Bill to</div><b>${esc(o.customer_name)}</b><div>${esc(o.customer_phone)}</div>${o.customer_email ? `<div>${esc(o.customer_email)}</div>` : ''}<div>${esc(o.customer_address)}</div>
   <div class="muted">${o.booking_date ? 'Booking: ' + esc(o.booking_date) + ' ' + esc(o.booking_time || '') : o.delivery_location === 'outside' ? 'Outside Dhaka' : 'Inside Dhaka'}</div></div>
   <table><thead><tr><th>Item</th><th class="r">Qty</th><th class="r">Price</th><th class="r">Amount</th></tr></thead><tbody>${rows}</tbody></table>
-  <table class="sum"><tr><td>Subtotal</td><td class="r">${tk(subtotal(o))}</td></tr><tr><td>Delivery</td><td class="r">${tk(o.delivery_charge)}</td></tr>
+  <table class="sum"><tr><td>Subtotal</td><td class="r">${tk(subtotal(o))}</td></tr>${Number(o.discount) > 0 ? `<tr><td>Discount${o.coupon_code ? ' (' + esc(o.coupon_code) + ')' : ''}</td><td class="r">-${tk(Number(o.discount))}</td></tr>` : ''}<tr><td>Delivery</td><td class="r">${tk(o.delivery_charge)}</td></tr>
   <tr class="t"><td>Total</td><td class="r">${tk(total(o))}</td></tr>
   <tr><td>Payment</td><td class="r">${esc(PAY[o.payment_method] || o.payment_method || 'Cash on Delivery')}${o.transaction_id ? ` (TrxID ${esc(o.transaction_id)})` : ''}</td></tr>
   <tr class="t"><td>${paid ? 'Amount due' : 'Collect on delivery'}</td><td class="r">${tk(codDue(o))}</td></tr></table>
@@ -130,6 +130,7 @@ export function OrderDrawer({ order, shop, onClose, onStatus, onSaveNote, courie
           );
         })}
         {row('Subtotal', tk(subtotal(order)))}
+        {Number(order.discount) > 0 && row(`Discount${order.coupon_code ? ' (' + order.coupon_code + ')' : ''}`, <span style={{ color: '#15803d' }}>-{tk(Number(order.discount))}</span>)}
         {row('Delivery', tk(order.delivery_charge))}
         {row('Total', <span style={{ color: '#2563eb', fontSize: '1rem' }}>{tk(total(order))}</span>)}
         {row('Payment', `${PAY[order.payment_method] || order.payment_method}${order.transaction_id ? ' · TrxID ' + order.transaction_id : ''}`)}
