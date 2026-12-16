@@ -8,6 +8,7 @@ import CouponsCard from '../components/CouponsCard';
 import AccountsTab from '../components/AccountsTab';
 import ConfirmOrders from '../components/ConfirmOrders';
 import TeamCard from '../components/TeamCard';
+import { CourierMoreSettings, CourierMoreBooking, type Pickup } from '../components/CourierMore';
 import BuilderBeta from '../builder/BuilderBeta';
 import { liveDesignKind } from '@/builder/api';
 import { LayoutDashboard, Inbox as InboxIcon, Globe, Package, Boxes, ShoppingBag, BarChart3, Bell, ChevronDown, Users, CreditCard, Sparkles, Plug, Truck, Megaphone, Workflow, Settings as SettingsIcon, LayoutTemplate, Wallet, PhoneCall } from 'lucide-react';
@@ -418,7 +419,9 @@ const Dashboard = () => {
 
   // Courier (delivery) integration — account-level credentials, not per-site
   const [courierProvider, setCourierProvider] = useState<'none' | 'steadfast' | 'pathao'>('none');
-  const [courierConfigured, setCourierConfigured] = useState<{ steadfast: boolean; pathao: boolean }>({ steadfast: false, pathao: false });
+  const [courierConfigured, setCourierConfigured] = useState<{ steadfast: boolean; pathao: boolean; redx?: boolean; paperfly?: boolean }>({ steadfast: false, pathao: false });
+  const [pfPickup, setPfPickup] = useState<Pickup>({ name: '', address: '', thana: '', district: '', phone: '' });
+  const [moreBook, setMoreBook] = useState<{ provider: 'redx' | 'paperfly'; order: Order } | null>(null);
   const [courierForm, setCourierForm] = useState({
     steadfast_api_key: '', steadfast_secret_key: '',
     pathao_client_id: '', pathao_client_secret: '', pathao_username: '', pathao_password: '',
@@ -766,7 +769,7 @@ const Dashboard = () => {
         setOrders(data.orders); loadedRef.current.orders = { slug, t: Date.now() };
         loadPhoneRisks(data.orders);
         loadBookings();
-        if (!courierConfigured.steadfast && !courierConfigured.pathao) loadCourierSettings();   // booking buttons need it (before: only after visiting Courier)
+        if (!courierConfigured.steadfast && !courierConfigured.pathao && !courierConfigured.redx && !courierConfigured.paperfly) loadCourierSettings();   // booking buttons need it (before: only after visiting Courier)
       } else if (!have) setOrders([]);
     } catch { if (!have) setOrders([]); }
     setOrdersLoading(false);
@@ -1143,7 +1146,8 @@ const Dashboard = () => {
       const data = await res.json();
       if (data.success) {
         setCourierProvider((data.provider as 'none' | 'steadfast' | 'pathao') || 'none');
-        const configured = { steadfast: !!data.steadfast_configured, pathao: !!data.pathao_configured };
+        const configured = { steadfast: !!data.steadfast_configured, pathao: !!data.pathao_configured, redx: !!data.redx_configured, paperfly: !!data.paperfly_configured };
+        if (data.paperfly_pickup) setPfPickup({ name: '', address: '', thana: '', district: '', phone: '', ...data.paperfly_pickup });
         setCourierConfigured(configured);
         return configured;
       }
@@ -3014,6 +3018,7 @@ const Dashboard = () => {
             </div>
 
           </div>
+          <CourierMoreSettings redx={!!courierConfigured.redx} paperfly={!!courierConfigured.paperfly} pickup={pfPickup} authHeader={getAuthHeader} onSaved={() => { loadCourierSettings(); }} />
             </>
           )}
           <h3 style={{ margin: '8px 0 10px', fontSize: '0.98rem', color: '#12284c' }}>Shipments</h3>
@@ -3404,6 +3409,8 @@ const Dashboard = () => {
               { icon: '💬', name: 'WhatsApp Business', desc: 'Chat with customers and show products on WhatsApp.', connected: !!waPageId, action: proOk ? handleWhatsAppConnect : hasPkg ? upgrade : () => { window.location.href = '/buy-package?package=automation'; }, label: proOk ? 'Connect' : hasPkg ? 'Upgrade to Business' : 'Buy Package' },
               { icon: '📊', name: 'Meta Pixel & Google Analytics', desc: 'Track visitors, add-to-cart and purchases.', connected: false, action: hasPkg ? handlePixelGAConnect : () => { window.location.href = '/buy-package?package=automation'; }, label: hasPkg ? 'Set up' : 'Buy Package' },
               { icon: '🚚', name: 'Steadfast Courier', desc: 'Book parcels and check delivery / fraud history.', connected: courierConfigured.steadfast, action: (proOk || !hasPkg) ? () => setActiveTab('courier') : upgrade, label: (proOk || !hasPkg) ? 'Configure' : 'Upgrade to Business' },
+              { icon: '🟥', name: 'RedX Courier', desc: 'Book RedX parcels from your orders with your RedX API token.', connected: !!courierConfigured.redx, action: (proOk || !hasPkg) ? () => setActiveTab('courier') : upgrade, label: (proOk || !hasPkg) ? 'Configure' : 'Upgrade to Business' },
+              { icon: '🟩', name: 'Paperfly Courier', desc: 'Book Paperfly parcels with your Paperfly merchant login and key.', connected: !!courierConfigured.paperfly, action: (proOk || !hasPkg) ? () => setActiveTab('courier') : upgrade, label: (proOk || !hasPkg) ? 'Configure' : 'Upgrade to Business' },
               { icon: '➤', name: 'Pathao Courier (beta)', desc: 'Book Pathao parcels from your orders with your own Pathao merchant API keys.', connected: courierConfigured.pathao, action: (proOk || !hasPkg) ? () => setActiveTab('courier') : upgrade, label: (proOk || !hasPkg) ? 'Configure' : 'Upgrade to Business' },
             ];
             return (
@@ -3784,7 +3791,9 @@ const Dashboard = () => {
                                 🚚 Pathao
                               </button>
                             )}
-                            {!courierConfigured.steadfast && !courierConfigured.pathao && (
+                            {courierConfigured.redx && <button onClick={() => setMoreBook({ provider: 'redx', order: o })} style={{ background: '#eef2f8', color: '#dc2626', border: '1px solid #39405c', borderRadius: '6px', padding: '6px 10px', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>🚚 RedX</button>}
+                            {courierConfigured.paperfly && <button onClick={() => setMoreBook({ provider: 'paperfly', order: o })} style={{ background: '#eef2f8', color: '#0f766e', border: '1px solid #39405c', borderRadius: '6px', padding: '6px 10px', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>🚚 Paperfly</button>}
+                            {!courierConfigured.steadfast && !courierConfigured.pathao && !courierConfigured.redx && !courierConfigured.paperfly && (
                               <span style={{ color: '#718096', fontSize: '0.7rem' }}>Set courier keys in Settings</span>
                             )}
                           </div>
@@ -3808,7 +3817,15 @@ const Dashboard = () => {
           actions={openOrder.status !== 'cancelled' ? (<>
             {courierConfigured.steadfast && <button className="amr-btn" disabled={bookingOrderId === openOrder.id} onClick={() => handleSendToCourier(openOrder)}>{bookingOrderId === openOrder.id ? '⏳ Booking…' : '🚚 Book Steadfast'}</button>}
             {courierConfigured.pathao && <button className="amr-btn" onClick={() => { const o = openOrder; setOpenOrderId(''); openPathaoBooking(o); }}>🚚 Book Pathao</button>}
+            {courierConfigured.redx && <button className="amr-btn" onClick={() => { const o = openOrder; setOpenOrderId(''); setMoreBook({ provider: 'redx', order: o }); }}>🚚 Book RedX</button>}
+            {courierConfigured.paperfly && <button className="amr-btn" onClick={() => { const o = openOrder; setOpenOrderId(''); setMoreBook({ provider: 'paperfly', order: o }); }}>🚚 Book Paperfly</button>}
           </>) : null} />
+      )}
+
+      {moreBook && (
+        <CourierMoreBooking provider={moreBook.provider} slug={currentSiteId} authHeader={getAuthHeader} onClose={() => setMoreBook(null)}
+          order={{ id: moreBook.order.id, customer_name: moreBook.order.customer_name, customer_phone: moreBook.order.customer_phone, customer_address: moreBook.order.customer_address, cod: orderCod(moreBook.order), items: orderItemText(moreBook.order) }}
+          onBooked={async () => { const id = moreBook.order.id; setMoreBook(null); await loadBookings(); await handleUpdateOrderStatus(id, 'shipped'); }} />
       )}
 
       {pathaoOrder && (
