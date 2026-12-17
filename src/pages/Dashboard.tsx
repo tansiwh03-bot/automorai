@@ -1257,6 +1257,10 @@ const Dashboard = () => {
     'Running Shoes', 'Sports Sneakers', 'Track Suit', 'Gym T-Shirt', 'Yoga Mat', 'Dumbbell Set', 'Sports Water Bottle', 'Sports Cap',
     'Silver Ring', 'Gold-Plated Ring', 'Pendant Necklace', 'Chain Necklace', 'Stud Earrings', 'Hoop Earrings', 'Analog Watch', 'Smart Watch',
     'Trending Item', 'Bestseller Item', 'New Arrival', 'Just Launched', 'Discount Pick', 'Special Offer Item', 'Featured Pick', 'Staff Favorite',
+    'Haircut & Styling', 'Hair Colour', 'Facial', 'Skin Polish', 'Manicure', 'Pedicure', 'Bridal Makeup', 'Party Makeup',
+    'New Patient Visit', 'Follow-up Visit', 'Blood Test', 'ECG', 'Dental Check-up', 'Teeth Cleaning', 'Video Consultation', 'Report Review',
+    'Math Class (Class 6-8)', 'Math Class (SSC)', 'Spoken English', 'English Grammar', 'Physics Class', 'Chemistry Class', 'Basic Computer', 'MS Office Course',
+    'Screen Replacement', 'Battery Replacement', 'Laptop Servicing', 'Windows Install', 'AC Servicing', 'AC Gas Refill', 'House Wiring Check', 'Fan & Light Repair',
   ]);
   const isSampleProduct = (p: Product) => SAMPLE_PRODUCT_TITLES.has(p.title);
 
@@ -1622,6 +1626,9 @@ const Dashboard = () => {
     { value: 'beauty', label: '💄 Beauty / Cosmetics' }, { value: 'pharmacy', label: '💊 Pharmacy' },
     { value: 'home_decor', label: '🏠 Home Decor' }, { value: 'sports', label: '🏀 Sports' },
     { value: 'jewelry', label: '💍 Jewelry' }, { value: 'general', label: '🛒 General Store' },
+    // Service businesses: the site starts in Bookings mode (date + time instead of cart/delivery)
+    { value: 'salon', label: '💇 Salon / Parlour (bookings)' }, { value: 'doctor', label: '🩺 Doctor / Clinic (bookings)' },
+    { value: 'tutor', label: '📚 Tutor / Coaching (bookings)' }, { value: 'repair', label: '🔧 Repair / Service (bookings)' },
   ];
 
   const commonSizes = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'Free Size'];
