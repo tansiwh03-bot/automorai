@@ -351,6 +351,8 @@ const Dashboard = () => {
   const [packages, setPackages] = useState<string[]>([]);
   // Plan tier from the server: 'starter' | 'business' | 'big' ('' = no package). paidUntil = ISO date the plan runs until.
   const [planTier, setPlanTier] = useState<string>('');
+  // how many websites this account may own (server decides: Big = 3, Automorai test accounts more, else 1)
+  const [maxSites, setMaxSites] = useState<number>(1);
   const [paidUntil, setPaidUntil] = useState<string>('');
 
   // Home state
@@ -536,7 +538,7 @@ const Dashboard = () => {
     if (!user?.email) return;
     getAuthHeader().then(headers => fetch(MY_PACKAGE_API, { headers }))
       .then(res => res.json())
-      .then(data => { if (Array.isArray(data.packages)) setPackages(data.packages); setPlanTier(data.tier || ''); setPaidUntil(data.paid_until || ''); })
+      .then(data => { if (Array.isArray(data.packages)) setPackages(data.packages); setPlanTier(data.tier || ''); setPaidUntil(data.paid_until || ''); setMaxSites(Math.max(1, Number(data.max_sites) || 1)); })
       .catch(() => {});
   }, [user]);
 
@@ -2282,6 +2284,24 @@ const Dashboard = () => {
               <h2 style={{ color: '#12284c', margin: '2px 0 6px', fontSize: '1.5rem', letterSpacing: '-0.4px' }}>Website &amp; Store</h2>
               <p style={{ color: '#718096', margin: 0, fontSize: '0.9rem' }}>AI will build a beautiful website for you.</p>
             </div>
+
+            {sitesState === 'ok' && (() => {
+              const owned = mySites.filter(x => (x.role || 'owner') === 'owner').length;
+              if (!websiteResult) return owned > 0 ? (
+                <button type="button" className="amr-btn" style={{ marginBottom: '16px' }}
+                  onClick={() => { setWebsiteError(''); setSitesReload(n => n + 1); }}>← Back to my website</button>
+              ) : null;
+              if (owned < maxSites) return (
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap', background: '#fff', border: '1px dashed #9db4d8', borderRadius: '12px', padding: '12px 14px', marginBottom: '16px' }}>
+                  <span style={{ color: '#29405f', fontSize: '0.85rem' }}>You can have {maxSites} websites ({owned} used).</span>
+                  <button type="button" className="amr-btn amr-btn-primary" style={{ color: '#fff' }}
+                    onClick={() => { setWebsiteError(''); setPreviewHtml(''); setWebsiteResult(null); }}>+ Build another website</button>
+                </div>
+              );
+              return planTier && planTier !== 'big' && maxSites < 3 ? (
+                <p style={{ color: '#8794a8', fontSize: '0.78rem', margin: '0 0 12px' }}>Need more than one website? The Big plan allows 3.</p>
+              ) : null;
+            })()}
 
             {websiteResult && (
               <div style={{ background: isDraftSite ? '#eef4fb' : '#e4f8ef', border: `1px solid ${isDraftSite ? '#2563eb' : '#16a879'}`, borderRadius: '14px', padding: '24px', marginBottom: '24px' }}>
