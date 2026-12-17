@@ -353,6 +353,11 @@ const Dashboard = () => {
   const [planTier, setPlanTier] = useState<string>('');
   // how many websites this account may own (server decides: Big = 3, Automorai test accounts more, else 1)
   const [maxSites, setMaxSites] = useState<number>(1);
+  // Automorai's own test accounts only (server decides): may delete their test websites
+  const [isTester, setIsTester] = useState(false);
+  const [delName, setDelName] = useState('');
+  const [delBusy, setDelBusy] = useState(false);
+  const [delMsg, setDelMsg] = useState('');
   const [paidUntil, setPaidUntil] = useState<string>('');
 
   // Home state
@@ -538,7 +543,7 @@ const Dashboard = () => {
     if (!user?.email) return;
     getAuthHeader().then(headers => fetch(MY_PACKAGE_API, { headers }))
       .then(res => res.json())
-      .then(data => { if (Array.isArray(data.packages)) setPackages(data.packages); setPlanTier(data.tier || ''); setPaidUntil(data.paid_until || ''); setMaxSites(Math.max(1, Number(data.max_sites) || 1)); })
+      .then(data => { if (Array.isArray(data.packages)) setPackages(data.packages); setPlanTier(data.tier || ''); setPaidUntil(data.paid_until || ''); setMaxSites(Math.max(1, Number(data.max_sites) || 1)); setIsTester(data.tester === true); })
       .catch(() => {});
   }, [user]);
 
@@ -1499,6 +1504,24 @@ const Dashboard = () => {
     setWebsiteBuilding(false);
   };
 
+  const handleDeleteSite = async () => {
+    if (!currentSiteId || !websiteResult) return;
+    setDelBusy(true); setDelMsg('');
+    try {
+      const res = await fetch('https://n8n2.kingpurefood.com/webhook/automorai/tester/site-delete', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', ...(await getAuthHeader()) },
+        body: JSON.stringify({ business_slug: currentSiteId, confirm_name: delName }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (d && d.success) {
+        setDelName(''); setDelMsg('');
+        setWebsiteResult(null); setPreviewHtml('');
+        setSitesState('loading'); setSitesReload(n => n + 1);
+      } else setDelMsg('❌ ' + ((d && d.error) || 'Could not delete. Try again.'));
+    } catch { setDelMsg('❌ Could not delete. Check your internet and try again.'); }
+    setDelBusy(false);
+  };
+
   const handleGoLive = async () => {
     if (!currentSiteId) return;
     setGoingLive(true); setGoLiveError('');
@@ -2302,6 +2325,24 @@ const Dashboard = () => {
                 <p style={{ color: '#8794a8', fontSize: '0.78rem', margin: '0 0 12px' }}>Need more than one website? The Big plan allows 3.</p>
               ) : null;
             })()}
+
+            {isTester && websiteResult && (mySites.find(x => x.business_slug === currentSiteId)?.role || 'owner') === 'owner' && (
+              <details style={{ background: '#fff', border: '1px solid #f3c2c2', borderRadius: '12px', padding: '10px 14px', marginBottom: '16px' }}>
+                <summary style={{ cursor: 'pointer', color: '#b91c1c', fontWeight: 700, fontSize: '0.85rem' }}>🗑 Delete this website (test accounts only)</summary>
+                <p style={{ color: '#5a6b85', fontSize: '0.8rem', margin: '8px 0' }}>
+                  The website goes offline and its free address / own domain are removed. Orders stay saved. This cannot be undone.
+                  Type <b>{websiteResult.business_name}</b> to confirm.
+                </p>
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                  <input value={delName} onChange={e => setDelName(e.target.value)} placeholder={websiteResult.business_name}
+                    style={{ flex: '1 1 200px', padding: '8px', border: '1px solid #dbe3f0', borderRadius: '8px', fontSize: '0.85rem' }} />
+                  <button type="button" disabled={delBusy || delName.trim().toLowerCase() !== String(websiteResult.business_name || '').trim().toLowerCase()}
+                    onClick={handleDeleteSite}
+                    style={{ ...btnStyle('#dc2626', 'white'), width: 'auto', padding: '8px 16px', margin: 0 }}>{delBusy ? 'Deleting…' : 'Delete website'}</button>
+                </div>
+                {delMsg && <div style={{ color: '#b91c1c', fontSize: '0.82rem', marginTop: '6px', fontWeight: 600 }}>{delMsg}</div>}
+              </details>
+            )}
 
             {websiteResult && (
               <div style={{ background: isDraftSite ? '#eef4fb' : '#e4f8ef', border: `1px solid ${isDraftSite ? '#2563eb' : '#16a879'}`, borderRadius: '14px', padding: '24px', marginBottom: '24px' }}>
