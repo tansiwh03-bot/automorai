@@ -2655,11 +2655,26 @@ const Dashboard = () => {
                     onChange={e => handleWebsiteFormChange('business_name', e.target.value)} style={inputStyle} />
                 </FormField>
 
-                <FormField label="Business Type (Niche) *">
-                  <select value={websiteForm.niche} onChange={e => handleWebsiteFormChange('niche', e.target.value)}
-                    style={{ ...inputStyle, appearance: 'none', cursor: 'pointer' }}>
-                    {niches.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
-                  </select>
+                <FormField label="Business Type *">
+                  {/* all choices visible as tiles (a closed dropdown hid that there were more options) */}
+                  {[{ title: '🛍️ Online shop — customers order, you deliver', bookings: false },
+                    { title: '📅 Services — customers book a date and time', bookings: true }].map(g => (
+                    <div key={g.title} style={{ marginBottom: '10px' }}>
+                      <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#5a6b85', margin: '2px 0 6px' }}>{g.title}</div>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: '8px' }}>
+                        {niches.filter(t => t.label.includes('(bookings)') === g.bookings).map(t => {
+                          const on = websiteForm.niche === t.value;
+                          return (
+                            <button key={t.value} type="button" onClick={() => handleWebsiteFormChange('niche', t.value)}
+                              style={{ padding: '10px 8px', borderRadius: '10px', cursor: 'pointer', fontSize: '0.82rem', fontWeight: 600, textAlign: 'left',
+                                border: on ? '2px solid #2563eb' : '1px solid #dbe3f0', background: on ? '#eef4ff' : '#fff', color: '#12284c' }}>
+                              {t.label.replace(' (bookings)', '')}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
                 </FormField>
 
                 <FormField label="WhatsApp Number *">
