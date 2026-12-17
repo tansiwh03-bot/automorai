@@ -83,8 +83,12 @@ export function printOrderDocs(orders: ToolOrder[], kind: 'invoice' | 'slip', sh
   w.document.close();
 }
 
-export function OrderDrawer({ order, shop, onClose, onStatus, onSaveNote, courier, actions }: {
+export type OrderChat = { platform: string; name?: string; messages: { role: string; message: string; timestamp: string }[] };
+const CHAT_LABEL: Record<string, string> = { messenger: 'Messenger', whatsapp: 'WhatsApp', storefront: 'Website chat', website: 'Website chat', facebook: 'Facebook' };
+
+export function OrderDrawer({ order, shop, onClose, onStatus, onSaveNote, courier, actions, chat, onOpenInbox }: {
   order: ToolOrder; shop: ShopInfo; onClose: () => void; actions?: React.ReactNode;
+  chat?: OrderChat | null; onOpenInbox?: () => void;
   onStatus: (id: string, status: string) => void;
   onSaveNote: (id: string, note: string) => Promise<boolean>;
   courier?: { tracking_code: string; courier_status: string } | null;
@@ -145,6 +149,21 @@ export function OrderDrawer({ order, shop, onClose, onStatus, onSaveNote, courie
         {order.customer_email && row('Email', order.customer_email)}
         {order.booking_date ? row('Booking', `📅 ${order.booking_date} · ${order.booking_time || ''}`) : row('Area', order.delivery_location === 'outside' ? 'Outside Dhaka' : 'Inside Dhaka')}
         <div style={{ fontSize: '0.86rem', color: '#17243b', padding: '8px 0', lineHeight: 1.5 }}>{order.customer_address}</div>
+
+        {chat && chat.messages && chat.messages.length > 0 && (<>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '18px 0 6px' }}>
+            <div style={{ fontWeight: 800, color: '#12284c' }}>Conversation <span style={{ fontWeight: 600, color: '#8794a8', fontSize: '0.78rem' }}>· {CHAT_LABEL[chat.platform] || chat.platform}</span></div>
+            {onOpenInbox && <button style={{ ...btn, padding: '5px 10px' }} onClick={onOpenInbox}>Open in Inbox</button>}
+          </div>
+          <div style={{ background: '#f6f8fc', border: '1px solid #e6ebf3', borderRadius: 12, padding: 10, maxHeight: 300, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 6 }}>
+            {chat.messages.slice(-30).map((m, i) => {
+              const me = m.role !== 'user';
+              return (<div key={i} style={{ alignSelf: me ? 'flex-end' : 'flex-start', maxWidth: '85%', background: me ? '#2563eb' : '#fff', color: me ? '#fff' : '#17243b', border: me ? 0 : '1px solid #e2e8f0', borderRadius: 12, padding: '7px 10px', fontSize: '0.82rem', lineHeight: 1.45, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+                {m.message}<div style={{ fontSize: '0.66rem', opacity: 0.7, marginTop: 3, textAlign: 'right' }}>{me ? 'Shop · ' : ''}{fdate(m.timestamp)}</div>
+              </div>);
+            })}
+          </div>
+        </>)}
 
         <div style={{ fontWeight: 800, color: '#12284c', margin: '18px 0 6px' }}>Private note</div>
         <div style={{ fontSize: '0.75rem', color: '#8794a8', marginBottom: 6 }}>Only you see this (e.g. "called, will pay advance", "gift wrap"). It also prints on the packing slip.</div>

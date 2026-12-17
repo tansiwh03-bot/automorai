@@ -27,7 +27,7 @@ export default function ConfirmOrders({ slug, orders, risk, onStatus, authHeader
   slug: string; orders: DeskOrder[]; risk: Record<string, Risk>;
   onStatus: (id: string, status: string) => Promise<void> | void; authHeader: () => Promise<Record<string, string>>;
 }) {
-  const [view, setView] = useState<'due' | 'later' | 'incomplete'>('due');
+  const [view, setView] = useState<'due' | 'later' | 'incomplete' | 'team'>('due');
   const [local, setLocal] = useState<Record<string, Partial<DeskOrder>>>({});
   const [busy, setBusy] = useState('');
   const [carts, setCarts] = useState<Cart[] | null>(null);
@@ -49,6 +49,19 @@ export default function ConfirmOrders({ slug, orders, risk, onStatus, authHeader
   const due = pending.filter(o => !o.call_next_at || Date.parse(o.call_next_at) <= now).sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
   const later = pending.filter(o => o.call_next_at && Date.parse(o.call_next_at) > now).sort((a, b) => Date.parse(a.call_next_at || '') - Date.parse(b.call_next_at || ''));
   const avg = useMemo(() => { const l = all.filter(o => o.status !== 'cancelled'); return l.length ? l.reduce((s, o) => s + total(o), 0) / l.length : 0; }, [orders]);
+  // who did the calls (last 30 days) and how their confirmed orders ended (delivered vs returned/cancelled)
+  const team = useMemo(() => {
+    const since = Date.now() - 30 * 86400000;
+    const m: Record<string, { calls: number; confirmed: number; cancelled: number; noAnswer: number; delivered: number; returned: number }> = {};
+    const get = (k: string) => (m[k] = m[k] || { calls: 0, confirmed: 0, cancelled: 0, noAnswer: 0, delivered: 0, returned: 0 });
+    all.forEach(o => {
+      const log = (o.call_log || []).filter(x => x && x.outcome !== 'note' && Date.parse(x.at) >= since);
+      log.forEach(x => { const r = get(x.by || 'unknown'); r.calls++; if (x.outcome === 'confirmed') r.confirmed++; else if (x.outcome === 'cancelled') r.cancelled++; else if (x.outcome === 'no_answer' || x.outcome === 'busy') r.noAnswer++; });
+      const lastConf = [...log].reverse().find(x => x.outcome === 'confirmed');
+      if (lastConf) { const st = (o.status || '').toLowerCase(); const r = get(lastConf.by || 'unknown'); if (st === 'delivered') r.delivered++; else if (st === 'cancelled') r.returned++; }
+    });
+    return Object.entries(m).sort((a, b) => b[1].calls - a[1].calls);
+  }, [orders, local]);
   const today = new Date().toDateString();
   const confirmedToday = all.filter(o => (o.call_log || []).some(x => x.outcome === 'confirmed' && new Date(x.at).toDateString() === today)).length;
 
@@ -150,10 +163,28 @@ export default function ConfirmOrders({ slug, orders, risk, onStatus, authHeader
         <div className="amr-card"><div style={{ color: '#718096', fontSize: '0.75rem', fontWeight: 600 }}>Unfinished checkouts</div><div className="amr-stat-num" style={{ fontSize: '1.4rem' }}>{carts ? carts.length : '…'}</div></div>
       </div>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
-        {tabBtn('due', 'Call now', due.length)}{tabBtn('later', 'Call later', later.length)}{tabBtn('incomplete', 'Unfinished checkouts', carts ? carts.length : undefined)}
+        {tabBtn('due', 'Call now', due.length)}{tabBtn('later', 'Call later', later.length)}{tabBtn('incomplete', 'Unfinished checkouts', carts ? carts.length : undefined)}{tabBtn('team', 'Team results')}
       </div>
       {view === 'due' && (due.length ? due.map(Card) : <div className="amr-card" style={{ color: '#8794a8' }}>🎉 Nothing to call right now.</div>)}
       {view === 'later' && (later.length ? later.map(Card) : <div className="amr-card" style={{ color: '#8794a8' }}>No calls scheduled.</div>)}
+      {view === 'team' && (team.length === 0
+        ? <div className="amr-card" style={{ color: '#8794a8' }}>No calls logged in the last 30 days. Every "Confirmed / No answer / Cancelled" you or your staff tap here is counted.</div>
+        : (<div className="amr-card" style={{ overflowX: 'auto' }}>
+          <p style={{ color: '#52647d', fontSize: '0.8rem', margin: '0 0 10px' }}>Last 30 days. "Delivered" and "Returned" = what happened later to the orders this person confirmed — a high return rate means the calls are not checking enough.</p>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.84rem', minWidth: 520 }}>
+            <thead><tr style={{ color: '#718096', textAlign: 'left' }}>{['Person', 'Calls', 'Confirmed', 'Cancelled', 'No answer', 'Delivered', 'Returned', 'Delivery rate'].map(h => <th key={h} style={{ padding: '6px 8px', borderBottom: '1px solid #e6ebf3', fontWeight: 700 }}>{h}</th>)}</tr></thead>
+            <tbody>{team.map(([who, r]) => {
+              const done = r.delivered + r.returned; const rate = done ? Math.round(r.delivered / done * 100) : null;
+              return (<tr key={who} style={{ borderBottom: '1px solid #f0f3f8' }}>
+                <td style={{ padding: '7px 8px', color: '#12284c', fontWeight: 650, wordBreak: 'break-all' }}>{who === 'unknown' ? '(before tracking)' : who}</td>
+                <td style={{ padding: '7px 8px' }}>{r.calls}</td><td style={{ padding: '7px 8px', color: '#15803d' }}>{r.confirmed}</td>
+                <td style={{ padding: '7px 8px', color: '#b91c1c' }}>{r.cancelled}</td><td style={{ padding: '7px 8px', color: '#b45309' }}>{r.noAnswer}</td>
+                <td style={{ padding: '7px 8px' }}>{r.delivered}</td><td style={{ padding: '7px 8px' }}>{r.returned}</td>
+                <td style={{ padding: '7px 8px', fontWeight: 700, color: rate === null ? '#8794a8' : rate >= 80 ? '#15803d' : rate >= 60 ? '#b45309' : '#b91c1c' }}>{rate === null ? '—' : rate + '%'}</td>
+              </tr>);
+            })}</tbody>
+          </table>
+        </div>))}
       {view === 'incomplete' && (
         carts === null ? <div className="amr-card" style={{ color: '#8794a8' }}>Loading…</div> : carts.length === 0 ? <div className="amr-card" style={{ color: '#8794a8' }}>No unfinished checkouts in the last 7 days.</div> : (
           <div>

@@ -5,6 +5,7 @@ import SalesReport from '../components/SalesReport';
 import { OrderDrawer, printOrderDocs } from '../components/OrderTools';
 import CatalogFeedCard from '../components/CatalogFeed';
 import CouponsCard from '../components/CouponsCard';
+import CapiCard from '../components/CapiCard';
 import AccountsTab from '../components/AccountsTab';
 import ConfirmOrders from '../components/ConfirmOrders';
 import TeamCard from '../components/TeamCard';
@@ -118,7 +119,7 @@ interface Order {
   delivery_location: string; delivery_charge: number;
   created_at: string;
   source?: string; woo_order_id?: string;
-  items?: OrderItem[]; owner_note?: string; customer_reply?: string; booking_date?: string; booking_time?: string; discount?: number; coupon_code?: string;
+  items?: OrderItem[]; owner_note?: string; customer_reply?: string; booking_date?: string; booking_time?: string; discount?: number; coupon_code?: string; chat_sender_id?: string;
 }
 interface OrderItem { product_id?: string; product_name: string; price?: number; quantity: number; selected_size?: string; selected_color?: string; }
 // one order can hold several products (one cart checkout); older orders have one product only
@@ -126,6 +127,14 @@ const orderLines = (o: Order): OrderItem[] => (o.items && o.items.length)
   ? o.items
   : [{ product_name: o.product_title, price: o.product_price, quantity: Number(o.quantity) || 1, selected_size: o.selected_size, selected_color: o.selected_color }];
 const orderTotal = (o: Order) => (Number(o.product_price) || 0) * (Number(o.quantity) || 1) - (Number(o.discount) || 0) + (Number(o.delivery_charge) || 0);
+// the chat this order came from: same chat id (website chat / Messenger / WhatsApp order), or a WhatsApp chat from the same phone
+const orderChatOf = (o: Order, convs: Conversation[]): Conversation | null => {
+  const sid = String(o.chat_sender_id || '');
+  if (sid) { const c = convs.find(x => String(x.sender_id) === sid); if (c) return c; }
+  const ph = String(o.customer_phone || '').replace(/[^0-9]/g, '').slice(-10);
+  if (ph.length !== 10) return null;
+  return convs.find(x => /whatsapp/i.test(String(x.platform)) && String(x.sender_id || '').replace(/[^0-9]/g, '').slice(-10) === ph) || null;
+};
 // cash the courier must collect: nothing when the customer already paid by bKash / Nagad / bank
 const orderCod = (o: Order) => ((o.payment_method || 'cod') === 'cod' ? orderTotal(o) : 0);
 const orderItemText = (o: Order) => orderLines(o).map(l => `${l.product_name}${[l.selected_size, l.selected_color].filter(Boolean).length ? ' (' + [l.selected_size, l.selected_color].filter(Boolean).join('/') + ')' : ''} x${l.quantity}`).join(', ');
@@ -3071,6 +3080,9 @@ const Dashboard = () => {
           <h2 style={{ color: '#12284c', margin: '2px 0 4px', fontSize: '1.5rem', letterSpacing: '-0.4px' }}>Facebook Pixel</h2>
           <p className="amr-sub" style={{ margin: '0 0 18px' }}>Your website tells Facebook who visited, viewed, added to cart and bought — so your ads reach the right people.</p>
           <CatalogFeedCard slug={currentSiteId} live={!isDraftSite && !!currentSiteId} target="facebook" />
+          {packages.includes('automation') && currentSiteId && !isDraftSite && (
+            <CapiCard slug={currentSiteId} settings={websiteSettings as unknown as Record<string, unknown>} ready={settingsLoadedFor === currentSiteId} authHeader={getAuthHeader} onSaved={() => loadWebsiteSettings()} />
+          )}
           {!packages.includes('automation') ? (
             <div className="amr-card"><p style={{ margin: '0 0 12px', color: '#52647d' }}>Facebook Pixel is part of the Automation package.</p>
               <button className="amr-btn" onClick={() => { window.location.href = '/buy-package?package=automation'; }}>Buy Package</button></div>
@@ -3777,7 +3789,7 @@ const Dashboard = () => {
                             <div style={{ color: '#12284c' }}>{bookings[o.id].tracking_code}</div>
                             <div style={{ color: '#718096', fontSize: '0.68rem' }}>{bookings[o.id].courier_status}</div>
                           </div>
-                        ) : (
+                        ) : (o.status || '').toLowerCase() === 'cancelled' ? (<span style={{ color: '#a0aec0', fontSize: '0.75rem' }}>—</span>) : (
                           <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                             {courierConfigured.steadfast && (
                               <button onClick={() => handleSendToCourier(o)} disabled={bookingOrderId === o.id}
@@ -3812,6 +3824,8 @@ const Dashboard = () => {
 
       {openOrder && (
         <OrderDrawer order={openOrder} shop={shopInfo} onClose={() => setOpenOrderId('')}
+          chat={orderChatOf(openOrder, conversations)}
+          onOpenInbox={() => { const c = orderChatOf(openOrder, conversations); setOpenOrderId(''); if (c) setSelectedConversation(c); setActiveTab('inbox'); }}
           onStatus={(id, st) => handleUpdateOrderStatus(id, st)} onSaveNote={handleSaveOrderNote}
           courier={bookings[openOrder.id] || null}
           actions={openOrder.status !== 'cancelled' ? (<>
