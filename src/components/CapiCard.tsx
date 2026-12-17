@@ -40,6 +40,21 @@ export default function CapiCard({ slug, settings, ready, authHeader, onSaved }:
         background: on ? '#e8f7ee' : '#fff7e6', color: on ? '#15803d' : '#b45309' }}>
         {on ? (ownToken ? '● On — using your access token' : '● On — automatic (pixel made by Automorai)') : '● Off — add an access token below'}
       </div>
+      {on && (
+        <details style={{ margin: '0 0 10px', fontSize: '0.8rem', color: '#29405f', lineHeight: 1.55 }}>
+          <summary style={{ cursor: 'pointer', fontWeight: 700 }}>🎯 Fewer fake orders from ads — how to use it</summary>
+          <div style={{ marginTop: 6 }}>
+            When you mark an order <b>Delivered</b> (or the courier does), we send Facebook <b>OrderDelivered</b>. When an order is <b>Cancelled</b> or returned, we send <b>OrderCancelled</b>.
+            Facebook only learns from this if your ads use it:
+            <ol style={{ margin: '6px 0 0', paddingLeft: 18 }}>
+              <li>Events Manager → <b>Custom conversions</b> → <b>Create</b> → choose event <b>OrderDelivered</b> → name it "Delivered order".</li>
+              <li>In your sales campaign's ad set, set the conversion event to <b>Delivered order</b> instead of Purchase. Facebook then looks for people who really take the parcel.</li>
+              <li>Optional: Audiences → <b>Custom audience</b> → Website → event <b>OrderCancelled</b> (last 180 days) → <b>exclude</b> it in your ad sets.</li>
+            </ol>
+            <div style={{ marginTop: 6, color: '#718096' }}>Works best with about 50 delivered orders a week. Delivered orders count for ads only if delivered within about 7 days.</div>
+          </div>
+        </details>
+      )}
       {(!on || ownToken) && (<>
         <div style={{ fontSize: '0.8rem', color: '#29405f', margin: '4px 0 6px', lineHeight: 1.55 }}>
           <b>Get the token:</b> Facebook Events Manager → your pixel ({pixel}) → <b>Settings</b> → <b>Conversions API</b> → <b>Generate access token</b> → copy it here.
