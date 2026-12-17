@@ -6,6 +6,7 @@ import { OrderDrawer, printOrderDocs } from '../components/OrderTools';
 import CatalogFeedCard from '../components/CatalogFeed';
 import CouponsCard from '../components/CouponsCard';
 import CapiCard from '../components/CapiCard';
+import AdsTab from '../components/AdsTab';
 import AccountsTab from '../components/AccountsTab';
 import ConfirmOrders from '../components/ConfirmOrders';
 import TeamCard from '../components/TeamCard';
@@ -344,7 +345,7 @@ function InstallAppButton() {
 
 const Dashboard = () => {
   const { user, logout } = useAuth();
-  const [activeTab, setActiveTab] = useState<'home' | 'inbox' | 'website' | 'builder' | 'products' | 'stock' | 'orders' | 'courier' | 'customers' | 'assistant' | 'marketing' | 'google' | 'automations' | 'integrations' | 'settings' | 'billing' | 'reports' | 'accounts' | 'confirm'>('home');
+  const [activeTab, setActiveTab] = useState<'home' | 'inbox' | 'website' | 'builder' | 'products' | 'stock' | 'orders' | 'courier' | 'customers' | 'assistant' | 'marketing' | 'google' | 'automations' | 'integrations' | 'settings' | 'billing' | 'reports' | 'accounts' | 'confirm' | 'ads'>('home');
   const [aiMessages, setAiMessages] = useState<{ role: 'user' | 'ai'; text: string }[]>([]);
   const [aiInput, setAiInput] = useState('');
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -1674,6 +1675,8 @@ const Dashboard = () => {
     { key: 'accounts' as const, label: 'Accounts (Profit)', Icon: Wallet, group: 'Main menu' },
     { key: 'marketing' as const, label: 'Facebook Pixel', Icon: Megaphone, group: 'Growth & tools' },
     { key: 'google' as const, label: 'Google Analytics', Icon: BarChart3, group: 'Growth & tools' },
+    // AI ads: Meta App Review for ads_management is pending → only testers / ?fbpixel=1 browsers see it
+    ...((FB_PIXEL_PUBLIC || fbTester || fbPixelBeta()) ? [{ key: 'ads' as const, label: 'Facebook Ads (AI)', Icon: Megaphone, group: 'Growth & tools' }] : []),
     { key: 'automations' as const, label: 'AI & Automations', Icon: Workflow, group: 'Growth & tools' },
     { key: 'assistant' as const, label: 'AI Assistant', Icon: Sparkles, group: 'Growth & tools' },
     { key: 'integrations' as const, label: 'Integrations', Icon: Plug, group: 'Growth & tools' },
@@ -3287,6 +3290,26 @@ const Dashboard = () => {
       )}
 
       {/* ════════ GOOGLE TAB ════════ */}
+      {activeTab === 'ads' && (
+        <div style={{ padding: '32px 24px', maxWidth: '1000px', margin: '0 auto' }}>
+          <div className="amr-eyebrow">Growth & tools · beta</div>
+          <h2 style={{ color: '#12284c', margin: '2px 0 6px', fontSize: '1.5rem', letterSpacing: '-0.4px' }}>Facebook & Instagram Ads (AI)</h2>
+          <p style={{ color: '#718096', margin: '0 0 18px', fontSize: '0.9rem' }}>Pick a product or your photos — AI writes the ad, you check it, and it is created in your ad account (paused).</p>
+          {!currentSiteId ? <div className="amr-card" style={{ color: '#718096' }}>Build your website first.</div> : (
+            <AdsTab slug={currentSiteId} isDraft={isDraftSite}
+              shopUrl={mySites.find(x => x.business_slug === currentSiteId)?.website_url || websiteResult?.url || ''}
+              authHeader={getAuthHeader} loadFb={loadFbSdk} fbConfigId={FB_PIXEL_CONFIG_ID}
+              uploadImage={async (file: File) => {
+                const ext = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
+                const fileName = `ad-${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
+                const res = await fetch(`${SUPABASE_URL}/storage/v1/object/product-images/${fileName}`, {
+                  method: 'POST', headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, 'Content-Type': file.type }, body: file });
+                return res.ok ? `${SUPABASE_URL}/storage/v1/object/public/product-images/${fileName}` : '';
+              }} />
+          )}
+        </div>
+      )}
+
       {activeTab === 'google' && (
         <div style={{ padding: '32px 24px', maxWidth: '900px', margin: '0 auto' }}>
           <div className="amr-eyebrow">Google</div>
