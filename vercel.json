@@ -103,6 +103,18 @@
       "dest": "/blog/facebook-page-naki-website.html"
     },
     {
+      "src": "/blog/online-business-shuru-korar-upay",
+      "dest": "/blog/online-business-shuru-korar-upay.html"
+    },
+    {
+      "src": "/blog/online-ponner-dam-thik-korar-niyom",
+      "dest": "/blog/online-ponner-dam-thik-korar-niyom.html"
+    },
+    {
+      "src": "/blog/online-business-courier-bachai",
+      "dest": "/blog/online-business-courier-bachai.html"
+    },
+    {
       "handle": "filesystem"
     },
     {
