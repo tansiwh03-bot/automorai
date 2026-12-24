@@ -128,6 +128,19 @@ const orderLines = (o: Order): OrderItem[] => (o.items && o.items.length)
   ? o.items
   : [{ product_name: o.product_title, price: o.product_price, quantity: Number(o.quantity) || 1, selected_size: o.selected_size, selected_color: o.selected_color }];
 const orderTotal = (o: Order) => (Number(o.product_price) || 0) * (Number(o.quantity) || 1) - (Number(o.discount) || 0) + (Number(o.delivery_charge) || 0);
+// separate tap-to-call and WhatsApp buttons for a customer's number (orders list, phone + desktop)
+const ContactButtons = ({ phone }: { phone?: string }) => {
+  const d = String(phone || '').replace(/[^0-9]/g, '');
+  const local = d.length === 10 ? '0' + d : d.replace(/^88(?=01)/, '');
+  if (!/^01[3-9]\d{8}$/.test(local)) return null;
+  const st = (bg: string, fg: string): React.CSSProperties => ({ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '4px 10px', borderRadius: '8px', background: bg, color: fg, fontSize: '0.75rem', fontWeight: 700, textDecoration: 'none', whiteSpace: 'nowrap' });
+  return (
+    <span style={{ display: 'inline-flex', gap: '6px', flexWrap: 'wrap', marginTop: '5px' }} onClick={e => e.stopPropagation()}>
+      <a href={`tel:${local}`} title={`Call ${local}`} style={st('#2563eb', '#fff')}>📞 Call</a>
+      <a href={`https://wa.me/88${local}`} target="_blank" rel="noopener noreferrer" title={`WhatsApp ${local}`} style={st('#16a34a', '#fff')}>💬 WhatsApp</a>
+    </span>
+  );
+};
 // the chat this order came from: same chat id (website chat / Messenger / WhatsApp order), or a WhatsApp chat from the same phone
 const orderChatOf = (o: Order, convs: Conversation[]): Conversation | null => {
   const sid = String(o.chat_sender_id || '');
@@ -3784,6 +3797,7 @@ const Dashboard = () => {
                   <div onClick={() => setOpenOrderId(o.id)} style={{ cursor: 'pointer', margin: '8px 0 8px 28px' }}>
                     <div style={{ fontWeight: 650, color: '#17243b', fontSize: '0.88rem' }}>{orderItemText(o)}</div>
                     <div style={{ fontSize: '0.8rem', color: '#52647d' }}>{o.customer_name} · {o.customer_phone}</div>
+                    <ContactButtons phone={o.customer_phone} />
                     <div style={{ fontSize: '0.75rem', color: '#8794a8' }}>{paymentLabels[o.payment_method] || o.payment_method}{bookings[o.id] ? ' · 🚚 ' + bookings[o.id].tracking_code : ''}{o.owner_note ? ' · 📝 note' : ''}{o.customer_reply === 'confirmed' ? ' · ✓ customer confirmed' : o.customer_reply === 'cancelled' ? ' · ✗ customer cancelled' : ''}</div>
                   </div>
                   <div style={{ marginLeft: '28px' }}>
@@ -3868,6 +3882,7 @@ const Dashboard = () => {
                         {o.customer_email && <div style={{ fontSize: '0.72rem', color: '#718096' }}>{o.customer_email}</div>}
                         <div style={{ fontSize: '0.7rem', color: '#666' }}>{o.customer_address}</div>
                         <div style={{ fontSize: '0.7rem', color: '#718096' }}>{o.delivery_location === 'service' ? '📅 Booking' : o.delivery_location === 'outside' ? '🚴 Outside Dhaka' : '🚴 Dhaka'}</div>
+                        <ContactButtons phone={o.customer_phone} />
                       </td>
                       <td style={{ padding: '12px' }}>
                         <div>{paymentLabels[o.payment_method] || o.payment_method}</div>
