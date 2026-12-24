@@ -609,8 +609,11 @@ const Dashboard = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.email, currentSiteId, sitesReload]);
 
+  // the ?code= from Facebook is used once — also when a page is already connected (adding / switching a page)
+  const fbCodeUsedRef = useRef<string | null>(null);
   useEffect(() => {
-    if (fbCode && !connectedPage && user) {
+    if (fbCode && user && fbCodeUsedRef.current !== fbCode) {
+      fbCodeUsedRef.current = fbCode;
       setStatus('Facebook connected! Exchanging token...');
       fetch('/api/exchange-token', { method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ code: fbCode }) })
@@ -640,7 +643,7 @@ const Dashboard = () => {
         })
         .catch(() => setStatus('❌ Connection failed. Please try again.'));
     }
-  }, [fbCode, connectedPage, user]);
+  }, [fbCode, user]);
 
   const inboxLoadedRef = useRef<{ email: string; t: number } | null>(null);
   // Real Facebook state from the server: which page is connected and whether comment / Messenger auto-reply is on
@@ -1762,7 +1765,7 @@ const Dashboard = () => {
         display: 'flex', flexDirection: 'column', height: '100dvh', maxHeight: '100dvh', overflowY: 'auto' }}>
         <div style={{ padding: '22px 18px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <span style={{ display: 'flex', alignItems: 'center', gap: '10px', fontWeight: 800, fontSize: '1.2rem', color: '#fff', letterSpacing: '.2px' }}>
-            <span style={{ width: '32px', height: '32px', borderRadius: '10px', background: 'linear-gradient(135deg,#2563eb,#16b8e8)', display: 'grid', placeItems: 'center', color: '#fff', fontWeight: 900, boxShadow: '0 5px 15px #07183e' }}>A</span>
+            <span style={{ width: '32px', height: '32px', borderRadius: '10px', background: 'linear-gradient(180deg,#3366ff,#0ab4f5)', display: 'grid', placeItems: 'center', overflow: 'hidden', boxShadow: '0 5px 15px #07183e' }}><svg viewBox="0 0 100 100" width="30" height="30" aria-hidden="true"><path transform="translate(50 50) scale(0.9) translate(-50.35 -49.86)" d="M51.88 57.80 L43.90 70.50 A11.75 11.75 0 0 1 24.00 58.00 L42.65 28.31 Q48.50 19.00 53.92 28.57 L78.50 72.00" fill="none" stroke="#fff" strokeWidth="12" strokeLinecap="round" strokeLinejoin="round" /></svg></span>
             <span>Automor<span style={{ color: '#26c9ef' }}>ai</span></span>
           </span>
           <button className="amr-sidebar-close" onClick={() => setSidebarOpen(false)} style={{
@@ -1821,7 +1824,7 @@ const Dashboard = () => {
             background: '#eef4ff', border: 'none', color: '#17243b', fontSize: '1.2rem', cursor: 'pointer', padding: '7px 10px', borderRadius: '9px',
           }}>☰</button>
           <span style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 800, fontSize: '1.1rem', color: '#12284c' }}>
-            <span style={{ width: '28px', height: '28px', borderRadius: '8px', background: 'linear-gradient(135deg,#2563eb,#16b8e8)', display: 'grid', placeItems: 'center', color: '#fff', fontWeight: 900, fontSize: '0.9rem' }}>A</span>
+            <span style={{ width: '28px', height: '28px', borderRadius: '8px', background: 'linear-gradient(180deg,#3366ff,#0ab4f5)', display: 'grid', placeItems: 'center', overflow: 'hidden' }}><svg viewBox="0 0 100 100" width="26" height="26" aria-hidden="true"><path transform="translate(50 50) scale(0.9) translate(-50.35 -49.86)" d="M51.88 57.80 L43.90 70.50 A11.75 11.75 0 0 1 24.00 58.00 L42.65 28.31 Q48.50 19.00 53.92 28.57 L78.50 72.00" fill="none" stroke="#fff" strokeWidth="12" strokeLinecap="round" strokeLinejoin="round" /></svg></span>
             <span>Automor<span style={{ color: '#2563eb' }}>ai</span></span>
           </span>
         </div>
@@ -2121,7 +2124,7 @@ const Dashboard = () => {
             {packages.includes('automation') ? (
               <TaskCard icon="📘" title="Connect Facebook Page" done={!!connectedPage}
                 desc={connectedPage ? `${connectedPage} is connected.` : 'Connect your Facebook Page to auto-reply to comments and Messenger.'}
-                action={connectedPage ? undefined : { label: 'Connect', onClick: handleFacebookConnect }} />
+                action={connectedPage ? { label: 'Add / change page', onClick: handleFacebookConnect } : { label: 'Connect', onClick: handleFacebookConnect }} />
             ) : (
               <TaskCard icon="📘" title="Connect Facebook Page"
                 desc="Buy the Automation package to unlock Facebook, WhatsApp, and Pixel/Analytics."

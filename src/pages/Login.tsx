@@ -106,11 +106,8 @@ export default function Login() {
         padding: '56px 52px', flexDirection: 'column', justifyContent: 'space-between',
       }}>
         <a href="/" title="Back to home" style={{ display: 'flex', alignItems: 'center', gap: '11px', fontWeight: 800, fontSize: '1.4rem', letterSpacing: '-0.02em', color: '#fff', textDecoration: 'none' }}>
-          <span style={{ width: '38px', height: '38px', borderRadius: '11px', background: 'linear-gradient(135deg,#19c6ea,#2563eb)', display: 'grid', placeItems: 'center', boxShadow: '0 8px 22px -6px #2563eb' }}>
-            <svg viewBox="0 0 24 24" fill="none" style={{ width: '22px', height: '22px' }}>
-              <path d="M5 18V9a7 7 0 0 1 14 0v9" stroke="#fff" strokeWidth="2.1" strokeLinecap="round" />
-              <path d="M12 13l1.3 2.5 2.7.4-2 1.9.5 2.7L12 19.6 9.5 20.9l.5-2.7-2-1.9 2.7-.4z" fill="#fff" />
-            </svg>
+          <span style={{ width: '38px', height: '38px', borderRadius: '11px', background: 'linear-gradient(180deg,#3366ff,#0ab4f5)', display: 'grid', placeItems: 'center', overflow: 'hidden', boxShadow: '0 8px 22px -6px #2563eb' }}>
+            <svg viewBox="0 0 100 100" width="36" height="36" aria-hidden="true"><path transform="translate(50 50) scale(0.9) translate(-50.35 -49.86)" d="M51.88 57.80 L43.90 70.50 A11.75 11.75 0 0 1 24.00 58.00 L42.65 28.31 Q48.50 19.00 53.92 28.57 L78.50 72.00" fill="none" stroke="#fff" strokeWidth="12" strokeLinecap="round" strokeLinejoin="round" /></svg>
           </span>
           <span>Automor<span style={{ background: 'linear-gradient(90deg,#19c6ea,#8fd3ff)', WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent' }}>ai</span></span>
         </a>
