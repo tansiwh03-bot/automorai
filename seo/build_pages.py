@@ -9,6 +9,8 @@ import json, html, os, datetime
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PUB = os.path.join(ROOT, 'public')
 SITE = 'https://automorai.com'
+FB_PAGE = 'https://www.facebook.com/profile.php?id=61596766284683'
+YT_CHANNEL = 'https://www.youtube.com/@automorai'
 WA = 'https://wa.me/8801615763484?text=' + 'Automorai%20%E0%A6%B8%E0%A6%AE%E0%A7%8D%E0%A6%AA%E0%A6%B0%E0%A7%8D%E0%A6%95%E0%A7%87%20%E0%A6%9C%E0%A6%BE%E0%A6%A8%E0%A6%A4%E0%A7%87%20%E0%A6%9A%E0%A6%BE%E0%A6%87'
 DEMO = 'https://arisha-fashion-world-723365.tansiwh03.workers.dev/'
 e = html.escape
@@ -232,7 +234,7 @@ def page(p, others):
          'isPartOf': {'@type': 'WebSite', 'name': 'Automorai', 'url': SITE + '/', '@id': SITE + '/#website'},
          'about': {'@type': 'SoftwareApplication', 'name': 'Automorai', 'applicationCategory': 'BusinessApplication', 'operatingSystem': 'Web',
                    'offers': [{'@type': 'Offer', 'name': n, 'price': pr, 'priceCurrency': 'BDT'} for n, pr in [('Starter', '990'), ('Business', '2490'), ('Big', '4990')]]},
-         'publisher': {'@type': 'Organization', 'name': 'Automorai', 'url': SITE + '/', 'logo': SITE + '/logo-512.png'}},
+         'publisher': {'@type': 'Organization', 'name': 'Automorai', 'url': SITE + '/', 'logo': SITE + '/logo-512.png', 'sameAs': [FB_PAGE, YT_CHANNEL]}},
         {'@type': 'BreadcrumbList', 'itemListElement': [{'@type': 'ListItem', 'position': 1, 'name': 'Automorai', 'item': SITE + '/'},
                                                          {'@type': 'ListItem', 'position': 2, 'name': p['kw'], 'item': url}]},
         {'@type': 'FAQPage', 'mainEntity': [{'@type': 'Question', 'name': q, 'acceptedAnswer': {'@type': 'Answer', 'text': a}} for q, a in p['faq']]}]}
@@ -272,7 +274,7 @@ def page(p, others):
 <section class="sec"><div class="w"><div class="cta"><h2>{e(L['cta'])}</h2><p>{e(L['ctap'])}</p><a class="btn" href="/signup">{e(L['ctab'])}</a></div></div></section>
 <section class="sec" style="padding-top:0"><div class="w"><h2>{e(L['more'])}</h2><div class="chips"><a href="/">{e(L['home'])}</a>{links}</div></div></section>
 </main>
-<footer><div class="w"><div><b style="color:#fff">Automorai.</b> — {e(L['tag'])}</div><div><a href="/blog">Blog</a> · WhatsApp <a href="{WA}">01615-763484</a> · <a href="mailto:info@automorai.com">info@automorai.com</a> · <a href="/privacy">Privacy</a></div><div>© {L['yr']} Automorai · {e(L['loc'])}</div></div></footer>
+<footer><div class="w"><div><b style="color:#fff">Automorai.</b> — {e(L['tag'])}</div><div><a href="/blog">Blog</a> · WhatsApp <a href="{WA}">01615-763484</a> · <a href="mailto:info@automorai.com">info@automorai.com</a> · <a href="{FB_PAGE}" rel="noopener">Facebook</a> · <a href="{YT_CHANNEL}" rel="noopener">YouTube</a> · <a href="/privacy">Privacy</a></div><div>© {L['yr']} Automorai · {e(L['loc'])}</div></div></footer>
 </body></html>"""
 
 
@@ -302,7 +304,7 @@ def shell(lang, title, desc, url, img, ld, body):
 <main>{body}
 <section class="sec"><div class="w"><div class="cta"><h2>আজই নিজের অনলাইন দোকান খুলুন</h2><p>account খোলা আর দোকানের প্রিভিউ বিনামূল্যে। প্রশ্ন থাকলে WhatsApp-এ লিখুন।</p><a class="btn" href="/signup">বিনামূল্যে শুরু করুন</a></div></div></section>
 </main>
-<footer><div class="w"><div><b style="color:#fff">Automorai.</b> — আপনি ঘুমান, ব্যবসা চলুক।</div><div><a href="/blog">ব্লগ</a> · WhatsApp <a href="{WA}">01615-763484</a> · <a href="mailto:info@automorai.com">info@automorai.com</a> · <a href="/privacy">Privacy</a></div><div>© ২০২৬ Automorai · ঢাকা, বাংলাদেশ</div></div></footer>
+<footer><div class="w"><div><b style="color:#fff">Automorai.</b> — আপনি ঘুমান, ব্যবসা চলুক।</div><div><a href="/blog">ব্লগ</a> · WhatsApp <a href="{WA}">01615-763484</a> · <a href="mailto:info@automorai.com">info@automorai.com</a> · <a href="{FB_PAGE}" rel="noopener">Facebook</a> · <a href="{YT_CHANNEL}" rel="noopener">YouTube</a> · <a href="/privacy">Privacy</a></div><div>© ২০২৬ Automorai · ঢাকা, বাংলাদেশ</div></div></footer>
 </body></html>"""
 
 def blocks(bs):
@@ -315,7 +317,7 @@ def blocks(bs):
         else: raise ValueError(k)
     return ''.join(out)
 
-ORG = {'@type': 'Organization', 'name': 'Automorai', 'url': SITE + '/', 'logo': {'@type': 'ImageObject', 'url': SITE + '/logo-512.png'}}
+ORG = {'@type': 'Organization', 'name': 'Automorai', 'url': SITE + '/', 'logo': {'@type': 'ImageObject', 'url': SITE + '/logo-512.png'}, 'sameAs': [FB_PAGE, YT_CHANNEL]}
 def blog_post(b):
     url = f'{SITE}/blog/{b["slug"]}'
     ld = {'@context': 'https://schema.org', '@graph': [
