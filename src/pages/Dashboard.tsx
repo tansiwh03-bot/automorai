@@ -10,6 +10,9 @@ import AdsTab from '../components/AdsTab';
 import AccountsTab from '../components/AccountsTab';
 import ConfirmOrders from '../components/ConfirmOrders';
 import TeamCard from '../components/TeamCard';
+import FraudCard from '../components/FraudCard';
+import ParcelsTab from '../components/ParcelsTab';
+import { riskText, blockCustomer } from '../components/fraud';
 import { CourierMoreSettings, CourierMoreBooking, type Pickup } from '../components/CourierMore';
 import BuilderBeta from '../builder/BuilderBeta';
 import { liveDesignKind } from '@/builder/api';
@@ -121,6 +124,7 @@ interface Order {
   created_at: string;
   source?: string; woo_order_id?: string;
   items?: OrderItem[]; owner_note?: string; customer_reply?: string; booking_date?: string; booking_time?: string; discount?: number; coupon_code?: string; chat_sender_id?: string;
+  risk_flags?: string; device_id?: string; advance_amount?: number; advance_method?: string; call_log?: { at: string; outcome: string; note?: string; by?: string; target?: string; result?: string; rider_name?: string; rider_phone?: string }[];
 }
 interface OrderItem { product_id?: string; product_name: string; price?: number; quantity: number; selected_size?: string; selected_color?: string; }
 // one order can hold several products (one cart checkout); older orders have one product only
@@ -150,7 +154,7 @@ const orderChatOf = (o: Order, convs: Conversation[]): Conversation | null => {
   return convs.find(x => /whatsapp/i.test(String(x.platform)) && String(x.sender_id || '').replace(/[^0-9]/g, '').slice(-10) === ph) || null;
 };
 // cash the courier must collect: nothing when the customer already paid by bKash / Nagad / bank
-const orderCod = (o: Order) => ((o.payment_method || 'cod') === 'cod' ? orderTotal(o) : 0);
+const orderCod = (o: Order) => ((o.payment_method || 'cod') === 'cod' ? Math.max(0, orderTotal(o) - (Number(o.advance_amount) || 0)) : 0);
 const orderItemText = (o: Order) => orderLines(o).map(l => `${l.product_name}${[l.selected_size, l.selected_color].filter(Boolean).length ? ' (' + [l.selected_size, l.selected_color].filter(Boolean).join('/') + ')' : ''} x${l.quantity}`).join(', ');
 
 // ─── UI Helpers & Styles ──────────────────────────────────────────────────────
@@ -358,7 +362,7 @@ function InstallAppButton() {
 
 const Dashboard = () => {
   const { user, logout } = useAuth();
-  const [activeTab, setActiveTab] = useState<'home' | 'inbox' | 'website' | 'builder' | 'products' | 'stock' | 'orders' | 'courier' | 'customers' | 'assistant' | 'marketing' | 'google' | 'automations' | 'integrations' | 'settings' | 'billing' | 'reports' | 'accounts' | 'confirm' | 'ads'>('home');
+  const [activeTab, setActiveTab] = useState<'home' | 'inbox' | 'website' | 'builder' | 'products' | 'stock' | 'orders' | 'courier' | 'customers' | 'assistant' | 'marketing' | 'google' | 'automations' | 'integrations' | 'settings' | 'billing' | 'reports' | 'accounts' | 'confirm' | 'ads' | 'parcels'>('home');
   const [aiMessages, setAiMessages] = useState<{ role: 'user' | 'ai'; text: string }[]>([]);
   const [aiInput, setAiInput] = useState('');
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -564,7 +568,7 @@ const Dashboard = () => {
   // 'loading' | 'ok' | 'error' — never show the empty "Create Website" form unless the list really loaded
   const [sitesState, setSitesState] = useState<'loading' | 'ok' | 'error'>('loading');
   // staff (added by the owner in Settings → Team) only see their part of the Dashboard
-  const STAFF_TABS: Record<string, string[]> = { orders: ['confirm', 'orders', 'customers'], manager: ['confirm', 'orders', 'customers', 'products', 'stock'] };
+  const STAFF_TABS: Record<string, string[]> = { orders: ['confirm', 'orders', 'parcels', 'customers'], manager: ['confirm', 'orders', 'parcels', 'customers', 'products', 'stock'] };
   const myRole = mySites.find(x => x.business_slug === currentSiteId)?.role || 'owner';
   useEffect(() => {
     if (myRole !== 'owner' && !(STAFF_TABS[myRole] || []).includes(activeTab)) setActiveTab('confirm');
@@ -713,7 +717,7 @@ const Dashboard = () => {
   }, [activeTab, user?.email]);
 
   useEffect(() => {
-    if (!['orders', 'reports', 'home', 'customers', 'assistant', 'courier', 'accounts', 'confirm'].includes(activeTab) || !currentSiteId) return;
+    if (!['orders', 'reports', 'home', 'customers', 'assistant', 'courier', 'accounts', 'confirm', 'parcels'].includes(activeTab) || !currentSiteId) return;
     if (!isFresh('orders')) loadOrders();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab, currentSiteId]);
@@ -1685,6 +1689,7 @@ const Dashboard = () => {
     { key: 'stock' as const, label: 'Inventory', Icon: Boxes, group: 'Main menu' },
     { key: 'orders' as const, label: 'Orders', Icon: ShoppingBag, group: 'Main menu' },
     { key: 'confirm' as const, label: 'Confirm Orders', Icon: PhoneCall, group: 'Main menu' },
+    { key: 'parcels' as const, label: 'Parcels on the Road', Icon: Truck, group: 'Main menu' },
     { key: 'courier' as const, label: 'Courier & Delivery', Icon: Truck, group: 'Main menu' },
     { key: 'customers' as const, label: 'Customers', Icon: Users, group: 'Main menu' },
     { key: 'reports' as const, label: 'Analytics', Icon: BarChart3, group: 'Main menu' },
@@ -2951,6 +2956,11 @@ const Dashboard = () => {
           : <div style={{ padding: '32px 24px', color: '#718096' }}>Build your website first.</div>
       )}
 
+      {activeTab === 'parcels' && (
+        currentSiteId ? <ParcelsTab orders={orders} bookings={bookings} onStatus={handleUpdateOrderStatus} authHeader={getAuthHeader} />
+          : <div style={{ padding: '32px 24px', color: '#718096' }}>Build your website first.</div>
+      )}
+
       {activeTab === 'accounts' && (
         currentSiteId ? <AccountsTab slug={currentSiteId} orders={orders} products={products} authHeader={getAuthHeader} goToProducts={() => setActiveTab('products')} />
           : <div style={{ padding: '32px 24px', color: '#718096' }}>Build your website first — your accounts will show here.</div>
@@ -3442,6 +3452,7 @@ const Dashboard = () => {
             </>)}
           </div>
           <TeamCard slug={currentSiteId} authHeader={getAuthHeader} />
+          <FraudCard slug={currentSiteId} settings={websiteSettings as unknown as Record<string, unknown>} ready={settingsLoadedFor === currentSiteId} authHeader={getAuthHeader} />
           <CouponsCard slug={currentSiteId} settings={websiteSettings as unknown as Record<string, unknown>} ready={settingsLoadedFor === currentSiteId} authHeader={getAuthHeader} />
           <div className="amr-card amr-form" style={{ marginBottom: '16px' }}>
             <h3 style={{ margin: '0 0 6px', fontSize: '0.98rem', color: '#12284c' }}>Shop info (used by your chat assistant)</h3>
@@ -3882,6 +3893,7 @@ const Dashboard = () => {
                             return <>{chip(m.bg, m.fg, m.t, `Automorai history: ${r.delivered} delivered, ${r.returned} returned (${r.return_rate}% return rate)`, 'own')}{live}</>;
                           })()}
                         </div>
+                        {riskText(o.risk_flags).map(t => <div key={t} style={{ marginTop: 3, fontSize: '0.68rem', fontWeight: 700, color: '#b91c1c' }}>🚩 {t}</div>)}
                         {o.customer_email && <div style={{ fontSize: '0.72rem', color: '#718096' }}>{o.customer_email}</div>}
                         <div style={{ fontSize: '0.7rem', color: '#666' }}>{o.customer_address}</div>
                         <div style={{ fontSize: '0.7rem', color: '#718096' }}>{o.delivery_location === 'service' ? '📅 Booking' : o.delivery_location === 'outside' ? '🚴 Outside Dhaka' : '🚴 Dhaka'}</div>
@@ -3952,6 +3964,10 @@ const Dashboard = () => {
           onOpenInbox={() => { const c = orderChatOf(openOrder, conversations); setOpenOrderId(''); if (c) setSelectedConversation(c); setActiveTab('inbox'); }}
           onStatus={(id, st) => handleUpdateOrderStatus(id, st)} onSaveNote={handleSaveOrderNote}
           courier={bookings[openOrder.id] || null}
+          onBlock={myRole === 'owner' ? async () => {
+            if (!window.confirm(`Block ${openOrder.customer_phone}${openOrder.device_id ? ' and this device' : ''}? They will not be able to order from your website.`)) return;
+            alert(await blockCustomer(currentSiteId, openOrder.customer_phone, openOrder.device_id || '', getAuthHeader) ? 'Blocked. You can undo this in Settings.' : 'Could not block. Try again.');
+          } : undefined}
           actions={openOrder.status !== 'cancelled' ? (<>
             {courierConfigured.steadfast && <button className="amr-btn" disabled={bookingOrderId === openOrder.id} onClick={() => handleSendToCourier(openOrder)}>{bookingOrderId === openOrder.id ? '⏳ Booking…' : '🚚 Book Steadfast'}</button>}
             {courierConfigured.pathao && <button className="amr-btn" onClick={() => { const o = openOrder; setOpenOrderId(''); openPathaoBooking(o); }}>🚚 Book Pathao</button>}

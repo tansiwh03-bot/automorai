@@ -1,3 +1,4 @@
+import { riskText } from './fraud';
 // Confirm Orders: call each new order before sending it to the courier. Tap to call, log what happened, get reminded to call again,
 // see warning signs (same number twice, short address, earlier cancels, courier return history) and unfinished checkouts.
 import { useEffect, useMemo, useState } from 'react';
@@ -7,6 +8,7 @@ const DESK = 'https://n8n2.kingpurefood.com/webhook/automorai/order-desk';
 export interface DeskOrder {
   id: string; product_title: string; product_price: number; quantity: number; delivery_charge: number; discount?: number;
   customer_name: string; customer_phone: string; customer_address: string; status: string; created_at: string; payment_method: string;
+  risk_flags?: string;
   source?: string; customer_reply?: string; call_attempts?: number; call_outcome?: string; call_next_at?: string;
   call_log?: { at: string; outcome: string; note?: string; by?: string }[];
   items?: { product_name: string; quantity: number; selected_size?: string; selected_color?: string }[];
@@ -106,6 +108,7 @@ export default function ConfirmOrders({ slug, orders, risk, onStatus, authHeader
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
           <div>
             <div style={{ fontWeight: 800, color: '#12284c', fontSize: '1rem' }}>{o.customer_name || '—'} <span style={{ fontWeight: 500, color: '#8794a8', fontSize: '0.78rem' }}>· {o.id} · {ago(o.created_at)}</span></div>
+            {riskText(o.risk_flags).map(t => <div key={t} style={{ fontSize: '0.74rem', fontWeight: 700, color: '#b91c1c' }}>🚩 {t}</div>)}
             <div style={{ color: '#29405f', fontSize: '0.86rem', margin: '2px 0' }}>{lines}</div>
             <div style={{ color: '#718096', fontSize: '0.8rem' }}>{o.customer_address}</div>
           </div>

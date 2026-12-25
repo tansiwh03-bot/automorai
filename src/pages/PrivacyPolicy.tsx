@@ -58,7 +58,9 @@ const PrivacyPolicy = () => {
               delivery address on an order) so we can show them in your dashboard and send you
               order notifications. Your website can send visit, cart and purchase events to the
               Meta Pixel / Google Analytics IDs you set; you are responsible for telling your
-              customers about this tracking.
+              customers about this tracking. To help stop fake orders, a store website also records a
+              random device ID and the IP address with an order; the store owner can use these to warn
+              about or block repeat fake orders.
             </p>
           </section>
 

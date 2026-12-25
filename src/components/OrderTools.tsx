@@ -1,6 +1,7 @@
 // Order tools: detail drawer (items, customer, note), printable invoices and packing slips.
 // Printing opens a plain HTML window and calls print() — works on phone and desktop, no library needed.
 import { useEffect, useState } from 'react';
+import { riskText } from './fraud';
 
 export interface ToolOrderItem { product_name: string; price?: number; quantity: number; selected_size?: string; selected_color?: string; }
 export interface ToolOrder {
@@ -10,6 +11,7 @@ export interface ToolOrder {
   payment_method: string; transaction_id: string; status: string;
   delivery_location: string; delivery_charge: number; created_at: string;
   source?: string; items?: ToolOrderItem[]; owner_note?: string; customer_reply?: string; booking_date?: string; booking_time?: string; discount?: number; coupon_code?: string;
+  risk_flags?: string; advance_amount?: number; advance_method?: string;
 }
 export interface ShopInfo { name: string; url: string; }
 
@@ -21,7 +23,7 @@ export const lines = (o: ToolOrder): ToolOrderItem[] => (o.items && o.items.leng
   : [{ product_name: o.product_title, price: o.product_price, quantity: Number(o.quantity) || 1, selected_size: o.selected_size, selected_color: o.selected_color }];
 export const subtotal = (o: ToolOrder) => (Number(o.product_price) || 0) * (Number(o.quantity) || 1);
 export const total = (o: ToolOrder) => subtotal(o) - (Number(o.discount) || 0) + (Number(o.delivery_charge) || 0);
-export const codDue = (o: ToolOrder) => ((o.payment_method || 'cod') === 'cod' ? total(o) : 0);
+export const codDue = (o: ToolOrder) => ((o.payment_method || 'cod') === 'cod' ? Math.max(0, total(o) - (Number(o.advance_amount) || 0)) : 0);
 const tk = (n: number) => '৳' + (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('en-IN');
 const fdate = (d: string) => { try { return new Date(d).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch { return d || ''; } };
 const variant = (l: ToolOrderItem) => [l.selected_size, l.selected_color].filter(Boolean).join(' / ');
@@ -45,6 +47,7 @@ function invoiceHtml(o: ToolOrder, shop: ShopInfo) {
   <table class="sum"><tr><td>Subtotal</td><td class="r">${tk(subtotal(o))}</td></tr>${Number(o.discount) > 0 ? `<tr><td>Discount${o.coupon_code ? ' (' + esc(o.coupon_code) + ')' : ''}</td><td class="r">-${tk(Number(o.discount))}</td></tr>` : ''}<tr><td>Delivery</td><td class="r">${tk(o.delivery_charge)}</td></tr>
   <tr class="t"><td>Total</td><td class="r">${tk(total(o))}</td></tr>
   <tr><td>Payment</td><td class="r">${esc(PAY[o.payment_method] || o.payment_method || 'Cash on Delivery')}${o.transaction_id ? ` (TrxID ${esc(o.transaction_id)})` : ''}</td></tr>
+  ${!paid && Number(o.advance_amount) > 0 ? `<tr><td>Advance paid</td><td class="r">-${tk(Number(o.advance_amount))}</td></tr>` : ''}
   <tr class="t"><td>${paid ? 'Amount due' : 'Collect on delivery'}</td><td class="r">${tk(codDue(o))}</td></tr></table>
   <div class="foot">Thank you for shopping with ${esc(shop.name)}!</div></section>`;
 }
@@ -86,7 +89,8 @@ export function printOrderDocs(orders: ToolOrder[], kind: 'invoice' | 'slip', sh
 export type OrderChat = { platform: string; name?: string; messages: { role: string; message: string; timestamp: string }[] };
 const CHAT_LABEL: Record<string, string> = { messenger: 'Messenger', whatsapp: 'WhatsApp', storefront: 'Website chat', website: 'Website chat', facebook: 'Facebook' };
 
-export function OrderDrawer({ order, shop, onClose, onStatus, onSaveNote, courier, actions, chat, onOpenInbox }: {
+export function OrderDrawer({ order, shop, onClose, onStatus, onSaveNote, courier, actions, chat, onOpenInbox, onBlock }: {
+  onBlock?: () => void;
   order: ToolOrder; shop: ShopInfo; onClose: () => void; actions?: React.ReactNode;
   chat?: OrderChat | null; onOpenInbox?: () => void;
   onStatus: (id: string, status: string) => void;
@@ -138,12 +142,15 @@ export function OrderDrawer({ order, shop, onClose, onStatus, onSaveNote, courie
         {row('Delivery', tk(order.delivery_charge))}
         {row('Total', <span style={{ color: '#2563eb', fontSize: '1rem' }}>{tk(total(order))}</span>)}
         {row('Payment', `${PAY[order.payment_method] || order.payment_method}${order.transaction_id ? ' · TrxID ' + order.transaction_id : ''}`)}
+        {Number(order.advance_amount) > 0 && row(`Advance (${PAY[order.advance_method || ''] || order.advance_method}) — check it arrived`, tk(Number(order.advance_amount)))}
         {row('Courier collects', <b style={{ color: codDue(order) ? '#b45309' : '#15803d' }}>{codDue(order) ? tk(codDue(order)) : '৳0 (paid)'}</b>)}
         {order.customer_reply && row('Customer on WhatsApp', <span style={{ color: order.customer_reply === 'confirmed' ? '#15803d' : '#b91c1c' }}>{order.customer_reply === 'confirmed' ? '✓ Confirmed the order' : '✗ Cancelled the order'}</span>)}
         {courier && row('Courier', `${courier.tracking_code} · ${courier.courier_status || 'booked'}`)}
         {!courier && actions && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>{actions}</div>}
 
         <div style={{ fontWeight: 800, color: '#12284c', margin: '18px 0 6px' }}>Customer</div>
+        {riskText(order.risk_flags).map(t => <div key={t} style={{ background: '#fee2e2', color: '#b91c1c', borderRadius: 8, padding: '6px 10px', fontSize: '0.8rem', fontWeight: 700, marginBottom: 6 }}>🚩 {t}</div>)}
+        {onBlock && <button style={{ ...btn, color: '#b91c1c', marginBottom: 6 }} onClick={onBlock}>⛔ Block customer</button>}
         {row('Name', order.customer_name || '—')}
         {row('Phone', order.customer_phone || '—')}
         {order.customer_email && row('Email', order.customer_email)}
