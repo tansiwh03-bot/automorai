@@ -22,7 +22,7 @@ const REGISTRY: Record<string, ComponentType<{ s: Section }>> = {
 };
 
 /** Layout variants a section may have (templates); anything else is ignored. */
-const VARIANTS: Record<string, string[]> = { hero_slider: ['split', 'compact'], categories: ['circles'], product_grid: ['grid3'] };
+const VARIANTS: Record<string, string[]> = { hero_slider: ['split', 'compact'], categories: ['circles'], product_grid: ['grid3'], footer: ['center', 'simple'] };
 
 // Device breakpoints used by the editor preview (mobile matches the legacy CSS 768px rule)
 const BP = { tablet: 1024, mobile: 768 };

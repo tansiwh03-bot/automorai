@@ -1,17 +1,33 @@
-import { txt, safeUrl, type Section, type Txt } from '../schema';
+import { txt, safeUrl, type NavItem, type Section, type Txt } from '../schema';
 import { useRender, label as lbl } from '../context';
 
 export function Footer({ s }: { s: Section }) {
   const r = useRender();
   const p = s.props as { businessName: string; logoIcon?: string; logoImg?: string; desc?: Txt; whatsapp?: string; year?: string;
-    newsletter?: { label: Txt; title: Txt; placeholder: Txt; button: Txt }; labels?: Record<string, Txt>; showTrackOrder?: boolean };
+    newsletter?: { label: Txt; title: Txt; placeholder: Txt; button: Txt }; labels?: Record<string, Txt>; showTrackOrder?: boolean;
+    // all optional: a footer without them looks exactly like the original one
+    showNewsletter?: boolean; phone?: string; email?: string; address?: Txt; facebook?: string; instagram?: string; youtube?: string; tiktok?: string;
+    payments?: string[]; copyright?: Txt; textColor?: string };
   const t = (k: string) => lbl(p.labels, k, r.lang);
   const logo = safeUrl(p.logoImg);
-  const nl = p.newsletter;
+  const nl = p.showNewsletter === false ? undefined : p.newsletter;
+  const columns = s.blocks || [];
+  const phone = String(p.phone || '').trim() || p.whatsapp;
+  const tel = String(phone || '').replace(/[^0-9+]/g, '');
+  const email = /^[^\s"'<>()@]+@[^\s"'<>()@]+\.[^\s"'<>()@]+$/.test(String(p.email || '').trim()) ? String(p.email).trim() : '';
+  const address = txt(p.address, r.lang);
+  const social = ([['Facebook', p.facebook], ['Instagram', p.instagram], ['YouTube', p.youtube], ['TikTok', p.tiktok]] as const)
+    .filter(([, u]) => /^https:\/\//i.test(String(u || '').trim()));
+  const pays = Array.isArray(p.payments) && p.payments.length ? p.payments.map(String).filter(x => x && x !== '-').slice(0, 10) : null;   // "-" = hide
+  const copyright = txt(p.copyright, r.lang);
+  const color = /^#[0-9a-fA-F]{6}$/.test(p.textColor || '') ? p.textColor : '';
+  const external = (e: React.MouseEvent) => { e.preventDefault(); r.onPreviewAction('external_link'); };
+  const open = (e: React.MouseEvent, link: string) => (link.length > 1 && link.startsWith('#') ? jump(e, link.slice(1)) : external(e));
+  const trackLink = p.showTrackOrder !== false && <a className="footer-link" href="#" onClick={e => { e.preventDefault(); r.onPreviewAction('track_order'); }}>{t('trackOrderLink')}</a>;
   const jump = (e: React.MouseEvent, id: string) => { e.preventDefault(); document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' }); };
 
   return (
-    <footer className="footer"><div className="container">
+    <footer className={color ? 'footer amr-footer-color' : 'footer'} style={color ? ({ '--amr-footer-fg': color } as React.CSSProperties) : undefined}><div className="container">
       {nl && (
         <div className="footer-newsletter">
           <div className="footer-newsletter-label">{txt(nl.label, r.lang)}</div>
@@ -31,26 +47,47 @@ export function Footer({ s }: { s: Section }) {
           </div>
           <div className="footer-desc">{txt(p.desc, r.lang)}</div>
         </div>
+        {columns.length ? columns.map((c, i) => {
+          const links = Array.isArray(c.props.links) ? (c.props.links as NavItem[]) : [];
+          return (
+            <div key={c.id}><div className="footer-col-title">{txt(c.props.title as Txt, r.lang)}</div><div className="footer-links">
+              {links.map((l, j) => (safeUrl(l.link)
+                ? <a key={j} className="footer-link" href={safeUrl(l.link)} onClick={e => open(e, safeUrl(l.link))}>{txt(l.label, r.lang)}</a>
+                : <span key={j} className="footer-link">{txt(l.label, r.lang)}</span>))}
+              {i === 0 && trackLink}
+            </div></div>
+          );
+        }) : (<>
         <div><div className="footer-col-title">{t('quickLinksTitle')}</div><div className="footer-links">
           <a className="footer-link" href="#products" onClick={e => jump(e, 'products')}>{t('allProductsLink')}</a>
           <a className="footer-link" href="#about" onClick={e => jump(e, 'about')}>{t('aboutUsLink')}</a>
-          {p.showTrackOrder !== false && <a className="footer-link" href="#" onClick={e => { e.preventDefault(); r.onPreviewAction('track_order'); }}>{t('trackOrderLink')}</a>}
+          {trackLink}
         </div></div>
         <div><div className="footer-col-title">{t('policiesTitle')}</div><div className="footer-links">
           <span className="footer-link">{t('deliveryPolicy')}</span><span className="footer-link">{t('returnPolicy')}</span><span className="footer-link">{t('privacyPolicy')}</span>
         </div></div>
+        </>)}
         <div>
           <div className="footer-col-title">{t('contactTitle')}</div>
           <div className="footer-links">
-            <div className="footer-contact-row">📞 {p.whatsapp}</div>
+            <div className="footer-contact-row">📞 {p.phone ? <a href={`tel:${tel}`} style={{ color: 'inherit' }} onClick={external}>{phone}</a> : phone}</div>
             <div className="footer-contact-row">💬 <a href={p.whatsapp ? `https://wa.me/${encodeURIComponent(p.whatsapp)}` : '#'} style={{ color: 'inherit' }}
               onClick={e => { e.preventDefault(); r.onPreviewAction('external_link'); }}>{t('waMsgLink')}</a></div>
+            {email && <div className="footer-contact-row">✉️ <a href={`mailto:${email}`} style={{ color: 'inherit' }} onClick={external}>{email}</a></div>}
+            {address && <div className="footer-contact-row">📍 {address}</div>}
+            {social.length > 0 && <div className="footer-contact-row amr-footer-social">{social.map(([name, u]) => (
+              <a key={name} className="footer-link" href={String(u).trim()} target="_blank" rel="noopener noreferrer" onClick={external}>{name}</a>))}</div>}
           </div>
+          {pays ? (pays.length > 0 && (<>
+          <div className="footer-col-title" style={{ marginTop: '18px' }}>{t('paymentTitle')}</div>
+            <div className="footer-pay-badges">{pays.map((x, i) => <span key={i} className="footer-pay-badge">{x}</span>)}</div>
+          </>)) : (<>
           <div className="footer-col-title" style={{ marginTop: '18px' }}>{t('paymentTitle')}</div>
           <div className="footer-pay-badges"><span className="footer-pay-badge">bKash</span><span className="footer-pay-badge">Nagad</span><span className="footer-pay-badge">Rocket</span><span className="footer-pay-badge">Cash on Delivery</span></div>
+          </>)}
         </div>
       </div>
-      <div className="footer-bottom"><div>© {p.year} {p.businessName}. <span>{t('allRights')}</span></div><div className="footer-powered">Powered by <a href="https://automorai.com" onClick={e => { e.preventDefault(); r.onPreviewAction('external_link'); }}>Automorai</a></div></div>
+      <div className="footer-bottom">{copyright ? <div>{copyright}</div> : <div>© {p.year} {p.businessName}. <span>{t('allRights')}</span></div>}<div className="footer-powered">Powered by <a href="https://automorai.com" onClick={e => { e.preventDefault(); r.onPreviewAction('external_link'); }}>Automorai</a></div></div>
     </div></footer>
   );
 }

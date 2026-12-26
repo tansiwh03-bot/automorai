@@ -83,8 +83,21 @@ export function Faq({ s }: { s: Section }) {
 
 /** CSS for the sections above + template looks (variants). Only adds rules for new classes / data-variant / theme
  *  options, so a shop without them renders exactly as before. */
+// Footer options (layout, text colour). Only match when the owner chose them.
+const FOOTER_CSS = `
+.footer.amr-footer-color,.footer.amr-footer-color :is(.footer-link,.footer-desc,.footer-contact-row,.footer-col-title,.footer-logo-name,.footer-pay-badge,.footer-newsletter-label,.footer-newsletter-title,.footer-powered,.footer-powered a){color:var(--amr-footer-fg)}
+.amr-footer-social{flex-wrap:wrap;gap:12px}
+[data-variant="center"] .footer-grid{display:flex;flex-direction:column;align-items:center;text-align:center}
+[data-variant="center"] :is(.footer-logo,.footer-contact-row,.footer-pay-badges,.footer-bottom){justify-content:center}
+[data-variant="center"] .footer-links{align-items:center}
+[data-variant="simple"] .footer{padding-top:40px}
+[data-variant="simple"] .footer-grid{grid-template-columns:1.6fr 1.2fr;margin-bottom:28px}
+[data-variant="simple"] .footer-grid>div:not(:first-child):not(:last-child){display:none}
+@media(max-width:768px){[data-variant="simple"] .footer-grid{grid-template-columns:1fr}}
+`;
+
 export function builderCss(theme: { radius?: string; tone?: string }): string {
-  const out = [BLOCKS_CSS, `
+  const out = [BLOCKS_CSS, FOOTER_CSS, `
 .amr-ptitle{padding:64px 0 40px;background:var(--bg2);text-align:center}
 .amr-ptitle-img{background-size:cover;background-position:center;position:relative;color:#fff;padding:110px 0 90px}
 .amr-ptitle-img::before{content:'';position:absolute;inset:0;background:rgba(0,0,0,.42)}

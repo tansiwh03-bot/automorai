@@ -9,7 +9,7 @@ import { uploadImage } from '../api';
 export interface Design { theme: SiteTheme; page: PageDoc }
 type Change = (next: Design, key?: string) => void;
 
-const DEFAULT_TRUE = new Set(['showSearch', 'showLangSwitch', 'showCart', 'showTrackOrder', 'enabled']);
+const DEFAULT_TRUE = new Set(['showSearch', 'showLangSwitch', 'showCart', 'showTrackOrder', 'showNewsletter', 'enabled']);
 const LINKS = [
   { v: '#products', l: 'Products section' }, { v: '#about', l: 'About section' }, { v: '#', l: 'Top of page' },
 ];
@@ -133,6 +133,14 @@ function FieldInput({ f, value, onChange, siteId }: { f: Field; value: unknown; 
       return <select className="amr-ed-in" value={String(value ?? '')} onChange={e => onChange(e.target.value || undefined)}>
         {(f.options || []).map(o => <option key={o.v} value={o.v}>{o.l}</option>)}
       </select>;
+    case 'linklist': return <LinkList list={Array.isArray(value) ? (value as NavItem[]) : []} set={onChange} />;
+    case 'color': {
+      const v = String(value ?? '');
+      return <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+        <input type="color" value={/^#[0-9a-fA-F]{6}$/.test(v) ? v : '#ffffff'} onChange={e => onChange(e.target.value)} />
+        {v ? <button type="button" className="amr-ed-btn" onClick={() => onChange(undefined)}>Reset</button> : <span className="amr-ed-help" style={{ margin: 0 }}>default</span>}
+      </div>;
+    }
     case 'products': return <ProductsInput value={value} onChange={onChange} />;
     case 'datetime':
       return <input className="amr-ed-in" type="datetime-local" value={String(value ?? '')} onChange={e => onChange(e.target.value)} />;
@@ -142,6 +150,28 @@ function FieldInput({ f, value, onChange, siteId }: { f: Field; value: unknown; 
         onBlur={e => onChange(e.target.value.split(',').map(x => x.trim()).filter(Boolean).slice(0, 20))} />;
     }
   }
+}
+
+function LinkList({ list, set }: { list: NavItem[]; set: (l: NavItem[]) => void }) {
+  return (
+    <div style={{ display: 'grid', gap: 6 }}>
+      {list.map((it, i) => (
+        <div key={i} className="amr-ed-item">
+          <div className="amr-ed-itemhead">
+            <b>{asTxt(it.label).en || 'Link'}</b>
+            <span>
+              <button type="button" className="amr-ed-ic" title="Move up" disabled={i === 0} onClick={() => set(move(list, i, -1))}>↑</button>
+              <button type="button" className="amr-ed-ic" title="Move down" disabled={i === list.length - 1} onClick={() => set(move(list, i, 1))}>↓</button>
+              <button type="button" className="amr-ed-ic" title="Remove" onClick={() => set(list.filter((_, j) => j !== i))}>✕</button>
+            </span>
+          </div>
+          <TxtInput value={it.label} onChange={v => set(list.map((x, j) => (j === i ? { ...x, label: v } : x)))} />
+          <div style={{ marginTop: 6 }}><LinkInput value={it.link} onChange={v => set(list.map((x, j) => (j === i ? { ...x, link: v } : x)))} /></div>
+        </div>
+      ))}
+      {list.length < 8 && <button type="button" className="amr-ed-btn" onClick={() => set([...list, { label: { en: 'New link', bn: 'নতুন লিংক' }, link: '#' }])}>+ Add link</button>}
+    </div>
+  );
 }
 
 function FieldRow({ f, props, set, siteId }: { f: Field; props: Record<string, unknown>; set: (k: string, v: unknown) => void; siteId: string }) {
@@ -280,7 +310,10 @@ function BlocksEditor({ s, update, siteId, open, setOpen }: { s: Section; update
           </div>
         );
       })}
-      {blocks.length < spec.max && !spec.kinds && (
+      {!blocks.length && spec.seed && (
+        <button type="button" className="amr-ed-btn" onClick={() => setBlocks(spec.seed!.make(), `blkseed:${s.id}`)}>{spec.seed.button}</button>
+      )}
+      {blocks.length < spec.max && !spec.kinds && !(spec.seed && !blocks.length) && (
         <button type="button" className="amr-ed-btn" onClick={() => { const nb = spec.make(); setBlocks([...blocks, nb], `blkadd:${nb.id}`); setOpen(nb.id); }}>+ Add {spec.label.toLowerCase()}</button>
       )}
       {blocks.length < spec.max && spec.kinds && (!adding

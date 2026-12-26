@@ -15,7 +15,9 @@ export type FieldKind =
   | 'tags'       // comma separated list
   | 'select'
   | 'products'   // choose products from the shop
-  | 'datetime';  // date + time (Bangladesh time)
+  | 'datetime'   // date + time (Bangladesh time)
+  | 'linklist'   // a list of links, each with a name
+  | 'color';
 
 export interface Field { key: string; label: string; kind: FieldKind; help?: string; min?: number; max?: number; scale?: number;
   options?: { v: string; l: string }[] }
@@ -29,6 +31,8 @@ export interface BlockSpec {
   make: () => Block;
   min: number; max: number;
   title: (b: Block) => string;
+  /** shown while the section has no blocks: turns the built-in content into editable blocks */
+  seed?: { button: string; make: () => Block[] };
 }
 
 export interface SectionSpec {
@@ -149,7 +153,29 @@ export const SPECS: Record<SectionType, SectionSpec> = {
     { key: 'desc', label: 'About text', kind: 'txtarea' },
     { key: 'whatsapp', label: 'WhatsApp number', kind: 'text', help: 'With country code, e.g. 8801XXXXXXXXX' },
     { key: 'showTrackOrder', label: 'Show "Track order" link', kind: 'toggle' },
-  ] },
+    { key: 'variant', label: 'Layout', kind: 'select', options: [{ v: '', l: 'Columns (original)' }, { v: 'center', l: 'Everything centered' }, { v: 'simple', l: 'Short: shop + contact only' }] },
+    { key: 'textColor', label: 'Text color', kind: 'color', help: 'Background color is under "Layout on Desktop" below.' },
+    { key: 'phone', label: 'Phone', kind: 'text', help: 'Empty: the WhatsApp number is shown.' },
+    { key: 'email', label: 'Email', kind: 'text' },
+    { key: 'address', label: 'Address', kind: 'txtarea' },
+    { key: 'facebook', label: 'Facebook page link', kind: 'text', help: 'https://…' },
+    { key: 'instagram', label: 'Instagram link', kind: 'text' },
+    { key: 'youtube', label: 'YouTube link', kind: 'text' },
+    { key: 'tiktok', label: 'TikTok link', kind: 'text' },
+    { key: 'payments', label: 'Payment methods shown', kind: 'tags', help: 'Separate with commas. Empty: the original list. A single "-" hides them.' },
+    { key: 'copyright', label: 'Bottom line', kind: 'txt', help: 'Empty: © year, shop name, all rights reserved.' },
+    { key: 'showNewsletter', label: 'Show email sign-up box (if your shop has one)', kind: 'toggle' },
+  ], blocks: {
+    label: 'Column', min: 0, max: 3, title: b => plain(b.props.title) || 'Column',
+    fields: [{ key: 'title', label: 'Column title', kind: 'txt' }, { key: 'links', label: 'Links', kind: 'linklist' }],
+    make: () => ({ id: newId('fcol'), type: 'footer_col', props: { title: T('More', 'আরও'), links: [] } }),
+    seed: { button: 'Edit the link columns', make: () => [
+      { id: newId('fcol'), type: 'footer_col', props: { title: L('quickLinksTitle'), links: [
+        { label: L('allProductsLink'), link: '#products' }, { label: L('aboutUsLink'), link: '#about' }] } },
+      { id: newId('fcol'), type: 'footer_col', props: { title: L('policiesTitle'), links: [
+        { label: L('deliveryPolicy'), link: '' }, { label: L('returnPolicy'), link: '' }, { label: L('privacyPolicy'), link: '' }] } },
+    ] },
+  } },
   page_title: {
     label: 'Page title', icon: '🏷️',
     fields: [{ key: 'title', label: 'Title', kind: 'txt' }, { key: 'sub', label: 'Short line under the title', kind: 'txt' },

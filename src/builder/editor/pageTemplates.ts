@@ -54,6 +54,12 @@ export const PAGE_KINDS: PageKind[] = [
           `${name} শুধু অর্ডার পৌঁছে দেওয়ার জন্য প্রয়োজনীয় তথ্য নেয়: আপনার নাম, ফোন নম্বর, ডেলিভারির ঠিকানা এবং আপনি দিলে ইমেইল।\n\nএই তথ্য দিয়ে আমরা অর্ডার নিশ্চিত করি, পৌঁছে দিই এবং অর্ডার নিয়ে আপনার সাথে যোগাযোগ করি। শুধু পার্সেল পৌঁছে দেওয়া কুরিয়ারের সাথে তথ্য শেয়ার করা হয়।\n\nআমরা আপনার তথ্য বিক্রি করি না। বিকাশ, নগদ বা ব্যাংকে টাকা আপনি নিজে পাঠান; আমরা শুধু আপনার দেওয়া ট্রানজেকশন আইডি রাখি।\n\nআপনার তথ্য দেখতে, বদলাতে বা মুছতে WhatsApp-এ যোগাযোগ করুন।`) }),
       ] };
     } },
+  { key: 'delivery', label: 'Delivery & returns', icon: '🚚', slug: 'delivery-return', title: 'Delivery & returns', menu: T('Delivery & returns', 'ডেলিভারি ও রিটার্ন'),
+    make: () => ({ schema: SCHEMA_VERSION, sections: [
+      sec('page_title', { title: T('Delivery & returns', 'ডেলিভারি ও রিটার্ন'), sub: T('Please read and edit this to match how your shop works.', 'আপনার দোকানের নিয়ম অনুযায়ী লেখাটি পড়ে ঠিক করে নিন।'), img: '' }),
+      sec('rich_text', { eyebrow: '', heading: T('Delivery', 'ডেলিভারি'), body: T('Inside Dhaka usually 1–2 days, outside Dhaka 2–4 days.', 'ঢাকার ভিতরে সাধারণত ১–২ দিন, ঢাকার বাইরে ২–৪ দিন।') }),
+      sec('rich_text', { eyebrow: '', heading: T('Returns', 'রিটার্ন'), body: T('If there is a problem with your order, contact us on WhatsApp with your order details.', 'অর্ডারে কোনো সমস্যা থাকলে অর্ডারের তথ্যসহ WhatsApp-এ যোগাযোগ করুন।') }),
+    ] }) },
   { key: 'shop', label: 'Shop (all products)', icon: '🛍️', slug: 'shop', title: 'Shop', menu: T('Shop', 'শপ'),
     make: (_theme, home) => {
       const cats = home?.sections.find(s => s.type === 'categories');
