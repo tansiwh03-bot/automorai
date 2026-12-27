@@ -7,6 +7,7 @@ import CatalogFeedCard from '../components/CatalogFeed';
 import CouponsCard from '../components/CouponsCard';
 import CapiCard from '../components/CapiCard';
 import AdsTab from '../components/AdsTab';
+import CustomersTab from '@/components/CustomersTab';
 import AccountsTab from '../components/AccountsTab';
 import ConfirmOrders from '../components/ConfirmOrders';
 import TeamCard from '../components/TeamCard';
@@ -2971,50 +2972,9 @@ const Dashboard = () => {
           <div className="amr-eyebrow">Customer relationships</div>
           <h2 style={{ color: '#12284c', margin: '2px 0 18px', fontSize: '1.5rem', letterSpacing: '-0.4px' }}>Customers</h2>
           {!currentSiteId ? <div className="amr-card" style={{ color: '#718096' }}>Build your website first — your customers will show here.</div> :
-            ordersLoading ? <div className="amr-card" style={{ color: '#718096' }}>Loading customers…</div> : (() => {
-            const amt = (o: Order) => (Number(o.product_price) || 0) * (Number(o.quantity) || 1) - (Number(o.discount) || 0);
-            const map: Record<string, { name: string; phone: string; orders: number; spent: number; last: string }> = {};
-            orders.forEach(o => {
-              const key = (o.customer_phone || '').trim() || (o.customer_name || '').trim();
-              if (!key) return;
-              if (!map[key]) map[key] = { name: o.customer_name || '—', phone: o.customer_phone || '', orders: 0, spent: 0, last: o.created_at };
-              map[key].orders++; map[key].spent += amt(o);
-              if (new Date(o.created_at).getTime() > new Date(map[key].last).getTime()) { map[key].last = o.created_at; if (o.customer_name) map[key].name = o.customer_name; }
-            });
-            const list = Object.values(map).sort((a, b) => b.spent - a.spent);
-            const repeat = list.filter(c => c.orders > 1).length;
-            const avg = list.length ? Math.round(list.reduce((s, c) => s + c.spent, 0) / list.length) : 0;
-            const fd = (d: string) => { try { return new Date(d).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: '2-digit' }); } catch { return '—'; } };
-            const initials = (n: string) => (n.trim().split(/\s+/).map(w => w[0]).join('').slice(0, 2) || '?').toUpperCase();
-            const S = ({ l, v }: { l: string; v: string }) => (<div className="amr-card"><div style={{ color: '#718096', fontSize: '0.78rem', fontWeight: 600 }}>{l}</div><div className="amr-stat-num" style={{ fontSize: '1.5rem' }}>{v}</div></div>);
-            return (
-              <>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px,1fr))', gap: '16px', marginBottom: '18px' }}>
-                  <S l="Total Customers" v={String(list.length)} />
-                  <S l="Repeat Customers" v={String(repeat)} />
-                  <S l="Avg. Spend" v={`৳${avg.toLocaleString()}`} />
-                </div>
-                <div className="amr-card" style={{ overflowX: 'auto' }}>
-                  {list.length === 0 ? <div style={{ padding: '24px', textAlign: 'center', color: '#8794a8', fontSize: '0.88rem' }}>No customers yet. They appear here after your first order.</div> : (
-                    <table className="amr-table" style={{ minWidth: '560px' }}>
-                      <thead><tr><th>Customer</th><th>Phone</th><th>Orders</th><th>Total Spent</th><th>Last Order</th></tr></thead>
-                      <tbody>
-                        {list.map((c, i) => (
-                          <tr key={i}>
-                            <td><span style={{ display: 'flex', alignItems: 'center', gap: '9px', fontWeight: 650, color: '#213b5e' }}><span style={{ width: '28px', height: '28px', borderRadius: '9px', background: '#e7f1ff', color: '#2563eb', display: 'grid', placeItems: 'center', fontSize: '0.68rem', fontWeight: 800, flex: 'none' }}>{initials(c.name)}</span>{c.name}</span></td>
-                            <td>{c.phone || '—'}</td>
-                            <td>{c.orders}{c.orders > 1 && <span className="amr-pill processing" style={{ marginLeft: '6px' }}>repeat</span>}</td>
-                            <td><b>৳{c.spent.toLocaleString()}</b></td>
-                            <td>{fd(c.last)}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  )}
-                </div>
-              </>
-            );
-          })()}
+            ordersLoading ? <div className="amr-card" style={{ color: '#718096' }}>Loading customers…</div> :
+            <CustomersTab key={currentSiteId} orders={orders} risk={phoneRisk} openOrder={setOpenOrderId}
+              checkRisk={p => loadPhoneRisks([{ customer_phone: p } as Order])} />}
         </div>
       )}
 
