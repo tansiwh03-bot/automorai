@@ -571,6 +571,13 @@ const Dashboard = () => {
   // staff (added by the owner in Settings → Team) only see their part of the Dashboard
   const STAFF_TABS: Record<string, string[]> = { orders: ['confirm', 'orders', 'parcels', 'customers'], manager: ['confirm', 'orders', 'parcels', 'customers', 'products', 'stock'] };
   const myRole = mySites.find(x => x.business_slug === currentSiteId)?.role || 'owner';
+  const switchSite = (s: (typeof mySites)[number]) => {
+    setCurrentSiteId(s.business_slug);
+    try { localStorage.setItem('automorai_site_id', s.business_slug); } catch {}
+    setWebsiteResult({ url: s.website_url, business_name: s.business_name, site_id: s.business_slug,
+      status: s.status === 'draft' ? 'draft' : 'active' });
+    setPreviewHtml('');
+  };
   useEffect(() => {
     if (myRole !== 'owner' && !(STAFF_TABS[myRole] || []).includes(activeTab)) setActiveTab('confirm');
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -907,6 +914,8 @@ const Dashboard = () => {
   const handleSaveProduct = async () => {
     if (!productForm.title.trim()) { setProductError('Enter product title'); return; }
     if (!productForm.price) { setProductError('Enter price'); return; }
+    const oldPrice = Number((productForm as any).original_price || 0);
+    if (oldPrice > 0 && oldPrice < Number(productForm.price)) { setProductError('Original price must be higher than the sale price (or leave it empty).'); return; }
     if (!currentSiteId) { setProductError('Create a website first'); return; }
     setProductSaving(true); setProductError('');
     try {
@@ -1789,12 +1798,19 @@ const Dashboard = () => {
           }}>✕</button>
         </div>
         <div onClick={() => { setActiveTab('home'); setSidebarOpen(false); }}
-          style={{ margin: '2px 14px 16px', padding: '11px 12px', border: '1px solid #ffffff24', borderRadius: '12px', background: '#ffffff0d', cursor: 'pointer' }}>
+          style={{ position: 'relative', margin: '2px 14px 16px', padding: '11px 12px', border: '1px solid #ffffff24', borderRadius: '12px', background: '#ffffff0d', cursor: 'pointer' }}>
           <div style={{ color: '#9db9ee', fontSize: '0.6rem', textTransform: 'uppercase', letterSpacing: '1px', fontWeight: 700 }}>Workspace</div>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginTop: '5px' }}>
             <span style={{ fontSize: '0.84rem', fontWeight: 700, color: '#fff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{wsName}</span>
-            <ChevronDown size={14} color="#9db9ee" style={{ flex: 'none' }} />
+            {mySites.length > 1 && <ChevronDown size={14} color="#9db9ee" style={{ flex: 'none' }} />}
           </div>
+          {mySites.length > 1 && (
+            <select aria-label="Switch website" value={currentSiteId} onClick={e => e.stopPropagation()}
+              onChange={e => { const x = mySites.find(y => y.business_slug === e.target.value); if (x) switchSite(x); }}
+              style={{ position: 'absolute', inset: 0, width: '100%', opacity: 0, cursor: 'pointer' }}>
+              {mySites.map(x => <option key={x.business_slug} value={x.business_slug} style={{ color: '#17243b' }}>{x.business_name}</option>)}
+            </select>
+          )}
         </div>
         <div style={{ flex: '1 0 auto', padding: '0 12px' }}>
           {navShown.map((tab, idx) => {
@@ -1930,7 +1946,7 @@ const Dashboard = () => {
                   const days: { key: string; label: string; sales: number; ordersN: number }[] = [];
                   for (let i = 13; i >= 0; i--) { const d = new Date(n - i * DAY); days.push({ key: d.toDateString(), label: d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }), sales: 0, ordersN: 0 }); }
                   const idx: Record<string, number> = {}; days.forEach((d, i) => { idx[d.key] = i; });
-                  orders.forEach(o => { const k = (() => { try { return new Date(o.created_at).toDateString(); } catch { return ''; } })(); if (idx[k] === undefined) return; days[idx[k]].ordersN += 1; if ((o.status || '').toLowerCase() !== 'cancelled') days[idx[k]].sales += amt(o); });
+                  orders.forEach(o => { const k = (() => { try { return new Date(o.created_at).toDateString(); } catch { return ''; } })(); if (idx[k] === undefined) return; if ((o.status || '').toLowerCase() === 'cancelled') return; days[idx[k]].ordersN += 1; if ((o.status || '').toLowerCase() !== 'cancelled') days[idx[k]].sales += amt(o); });
                   const maxS = Math.max(1, ...days.map(d => d.sales)); const maxO = Math.max(1, ...days.map(d => d.ordersN));
                   const W = 660, H = 170, LX = 40, RX = W - 8, topPad = 10, botPad = 24; const plotW = RX - LX, plotH = H - topPad - botPad;
                   const px = (i: number) => days.length === 1 ? LX : LX + (i / (days.length - 1)) * plotW;
@@ -2112,13 +2128,7 @@ const Dashboard = () => {
               {mySites.map(s => {
                 const isActive = s.business_slug === currentSiteId;
                 return (
-                  <div key={s.business_slug} onClick={() => {
-                    setCurrentSiteId(s.business_slug);
-                    try { localStorage.setItem('automorai_site_id', s.business_slug); } catch {}
-                    setWebsiteResult({ url: s.website_url, business_name: s.business_name, site_id: s.business_slug,
-                      status: s.status === 'draft' ? 'draft' : 'active' });
-                    setPreviewHtml('');
-                  }} style={{
+                  <div key={s.business_slug} onClick={() => switchSite(s)} style={{
                     display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px',
                     width: '100%', textAlign: 'left', padding: '10px 14px', marginBottom: '8px',
                     background: isActive ? '#eaf2ff' : '#f6f9ff', color: '#17243b',
@@ -2286,6 +2296,11 @@ const Dashboard = () => {
                   {replyError && (
                     <div style={{ padding: '8px 18px', background: '#ffeded', color: '#c44d4d', fontSize: '0.8rem' }}>❌ {replyError}</div>
                   )}
+                  {!['messenger', 'whatsapp'].includes(selectedConversation.platform) ? (
+                    <div style={{ padding: '12px 16px', borderTop: '1px solid #e4eaf3', background: '#f6f9ff', color: '#718096', fontSize: '0.82rem' }}>
+                      The AI answers website chats by itself. You can reply from here only on Messenger and WhatsApp — for a website visitor, call or WhatsApp the number they shared.
+                    </div>
+                  ) : (
                   <div style={{ padding: '12px 16px', borderTop: '1px solid #e4eaf3', background: '#fff', display: 'flex', gap: '8px', alignItems: 'center' }}>
                     <input placeholder="Write a reply…" value={replyText}
                       onChange={e => setReplyText(e.target.value)}
@@ -2298,6 +2313,7 @@ const Dashboard = () => {
                       {replySending ? '…' : 'Send ↗'}
                     </button>
                   </div>
+                  )}
                 </>
               )}
             </div>
@@ -3357,20 +3373,24 @@ const Dashboard = () => {
           <p className="amr-sub" style={{ margin: '0 0 18px' }}>Automate replies and routine work while keeping control of your business.</p>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px,1fr))', gap: '14px' }}>
             {[
-              { name: 'AI Website Chat Reply', on: true, toggle: null as null | (() => void), desc: 'Your storefront AI answers customer questions and shows products, 24/7.' },
-              { name: 'Facebook Comment Auto-Reply', on: commentReply, toggle: () => handleToggleChange('comment', !commentReply), desc: 'Automatically reply to comments on your Facebook posts.' },
-              { name: 'Messenger Auto-Reply', on: messengerReply, toggle: () => handleToggleChange('messenger', !messengerReply), desc: 'Automatically answer Messenger messages with AI.' },
+              { name: 'AI Website Chat Reply', on: !!websiteResult && websiteResult.status !== 'draft', off: 'Website not live', toggle: null as null | (() => void), desc: 'Your storefront AI answers customer questions and shows products, 24/7.' },
+              { name: 'Facebook Comment Auto-Reply', on: !!connectedPage && commentReply, off: connectedPage ? 'Off' : 'Not connected', needsPage: !connectedPage, toggle: () => handleToggleChange('comment', !commentReply), desc: 'Automatically reply to comments on your Facebook posts.' },
+              { name: 'Messenger Auto-Reply', on: !!connectedPage && messengerReply, off: connectedPage ? 'Off' : 'Not connected', needsPage: !connectedPage, toggle: () => handleToggleChange('messenger', !messengerReply), desc: 'Automatically answer Messenger messages with AI.' },
               { name: 'Low Stock Alerts', on: true, toggle: null, desc: 'Products at or below reorder level are flagged on your Overview and Inventory.' },
             ].map(a => (
               <div key={a.name} className="amr-card">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', gap: '10px' }}>
                   <h3 style={{ margin: 0, fontSize: '0.95rem', color: '#12284c' }}>{a.name}</h3>
-                  <span className={`amr-pill ${a.on ? 'delivered' : 'pending'}`} style={{ flex: 'none' }}>{a.on ? 'Active' : 'Off'}</span>
+                  <span className={`amr-pill ${a.on ? 'delivered' : 'pending'}`} style={{ flex: 'none' }}>{a.on ? 'Active' : (a.off || 'Off')}</span>
                 </div>
                 <p style={{ color: '#718096', fontSize: '0.82rem', margin: '0 0 14px', lineHeight: 1.6 }}>{a.desc}</p>
-                {a.toggle
-                  ? <button className="amr-btn" onClick={a.toggle}>{a.on ? 'Turn off' : 'Turn on'}</button>
-                  : <span style={{ color: '#159768', fontWeight: 700, fontSize: '0.8rem' }}>✓ Always on</span>}
+                {a.needsPage
+                  ? <button className="amr-btn" onClick={() => setActiveTab('integrations')}>Connect Facebook page →</button>
+                  : a.toggle
+                    ? <button className="amr-btn" onClick={a.toggle}>{a.on ? 'Turn off' : 'Turn on'}</button>
+                    : a.on
+                      ? <span style={{ color: '#159768', fontWeight: 700, fontSize: '0.8rem' }}>✓ Always on</span>
+                      : <span style={{ color: '#718096', fontSize: '0.8rem' }}>Starts when your website is live.</span>}
               </div>
             ))}
           </div>
@@ -3492,7 +3512,7 @@ const Dashboard = () => {
                 <span style={{ width: '34px', height: '34px', borderRadius: '10px', background: '#dcecff', color: '#0a1f5c', display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: '0.78rem' }}>{wsInitials}</span>
                 <div><div style={{ fontWeight: 700, color: '#12284c', fontSize: '0.88rem' }}>Store Admin</div><div style={{ color: '#718096', fontSize: '0.76rem' }}>Full access · You</div></div>
               </div>
-              <p style={{ color: '#718096', fontSize: '0.78rem', margin: '16px 0 0' }}>Inviting team members with limited roles is coming soon.</p>
+              <p style={{ color: '#718096', fontSize: '0.78rem', margin: '16px 0 0' }}>To add staff with limited access, use the Team box above (it appears after you build your website).</p>
             </div>
             <div className="amr-card">
               <h3 style={{ margin: '0 0 12px', fontSize: '0.98rem', color: '#12284c' }}>Subscription</h3>
