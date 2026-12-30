@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react';
 import { txt, safeUrl, type Block, type Section, type Txt } from '../schema';
 import { useRender, fmtPrice } from '../context';
+import { waIntl } from '../waIntl';
 
 const paras = (t: string) => t.split(/\n\s*\n/).map(x => x.trim()).filter(Boolean);
 const bgUrl = (u: string) => `url("${u.replace(/"/g, '%22')}")`;
@@ -242,7 +243,7 @@ export function WhatsappCta({ s }: { s: Section }) {
         {txt(p.heading, r.lang) && <div className="amr-wa-title">{txt(p.heading, r.lang)}</div>}
         {txt(p.text, r.lang) && <div className="amr-info-text">{txt(p.text, r.lang)}</div>}
       </div>
-      {wa ? <Link className="amr-wa-btn" href={`https://wa.me/${wa}`}>{txt(p.button, r.lang) || 'WhatsApp'}</Link>
+      {wa ? <Link className="amr-wa-btn" href={`https://wa.me/${waIntl(wa)}`}>{txt(p.button, r.lang) || 'WhatsApp'}</Link>
         : <div className="amr-el-empty">{r.lang === 'bn' ? 'WhatsApp নম্বর দিন' : 'Add a WhatsApp number'}</div>}
     </div></section>
   );

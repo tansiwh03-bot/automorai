@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { txt, safeUrl, type Section, type Txt } from '../schema';
 import { useRender } from '../context';
 import { BLOCKS_CSS } from './Blocks';
+import { waIntl } from '../waIntl';
 
 /** Paragraphs: a blank line starts a new paragraph. */
 const paras = (t: string) => t.split(/\n\s*\n/).map(x => x.trim()).filter(Boolean);
@@ -43,7 +44,7 @@ export function ContactInfo({ s }: { s: Section }) {
   const ext = (e: React.MouseEvent) => { e.preventDefault(); r.onPreviewAction('external_link'); };
   const rows: [string, string, React.ReactNode][] = [];
   if (p.phone) rows.push(['📞', r.lang === 'bn' ? 'ফোন' : 'Phone', <a href={`tel:${String(p.phone).replace(/[^0-9+]/g, '')}`}>{p.phone}</a>]);
-  if (wa) rows.push(['💬', 'WhatsApp', <a href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer" onClick={ext}>+{wa}</a>]);
+  if (wa) rows.push(['💬', 'WhatsApp', <a href={`https://wa.me/${waIntl(wa)}`} target="_blank" rel="noreferrer" onClick={ext}>+{wa}</a>]);
   if (email) rows.push(['✉️', r.lang === 'bn' ? 'ইমেইল' : 'Email', <a href={`mailto:${email}`}>{email}</a>]);
   if (txt(p.address, r.lang)) rows.push(['📍', r.lang === 'bn' ? 'ঠিকানা' : 'Address', <span>{txt(p.address, r.lang)}</span>]);
   if (txt(p.hours, r.lang)) rows.push(['🕘', r.lang === 'bn' ? 'খোলার সময়' : 'Opening hours', <span>{txt(p.hours, r.lang)}</span>]);

@@ -1,5 +1,6 @@
 import { txt, safeUrl, type NavItem, type Section, type Txt } from '../schema';
 import { useRender, label as lbl } from '../context';
+import { waIntl } from '../waIntl';
 
 export function Footer({ s }: { s: Section }) {
   const r = useRender();
@@ -71,7 +72,7 @@ export function Footer({ s }: { s: Section }) {
           <div className="footer-col-title">{t('contactTitle')}</div>
           <div className="footer-links">
             <div className="footer-contact-row">📞 {p.phone ? <a href={`tel:${tel}`} style={{ color: 'inherit' }} onClick={external}>{phone}</a> : phone}</div>
-            <div className="footer-contact-row">💬 <a href={p.whatsapp ? `https://wa.me/${encodeURIComponent(p.whatsapp)}` : '#'} style={{ color: 'inherit' }}
+            <div className="footer-contact-row">💬 <a href={p.whatsapp ? `https://wa.me/${waIntl(p.whatsapp)}` : '#'} style={{ color: 'inherit' }}
               onClick={e => { e.preventDefault(); r.onPreviewAction('external_link'); }}>{t('waMsgLink')}</a></div>
             {email && <div className="footer-contact-row">✉️ <a href={`mailto:${email}`} style={{ color: 'inherit' }} onClick={external}>{email}</a></div>}
             {address && <div className="footer-contact-row">📍 {address}</div>}
@@ -103,7 +104,7 @@ export function ChatBubble({ s }: { s: Section }) {
   return (
     <>
       {wa && (
-        <a className="wa-float" href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer" title="WhatsApp"
+        <a className="wa-float" href={`https://wa.me/${waIntl(wa)}`} target="_blank" rel="noreferrer" title="WhatsApp"
           onClick={e => { e.preventDefault(); r.onPreviewAction('external_link'); }}>
           {p.whatsappFloatIcon ? String(p.whatsappFloatIcon).slice(0, 8)
             : <svg viewBox="0 0 32 32" width="28" height="28" fill="#fff"><path d={WA_PATH} /></svg>}
