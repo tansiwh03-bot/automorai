@@ -1176,7 +1176,7 @@ const Dashboard = () => {
       const fileName = `slide-${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
       const res = await fetch(`${SUPABASE_URL}/storage/v1/object/product-images/${fileName}`, {
         method: 'POST',
-        headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, 'Content-Type': file.type },
+        headers: { apikey: SUPABASE_KEY, ...(await getAuthHeader()), 'Content-Type': file.type },
         body: file,
       });
       if (res.ok) {
@@ -1258,7 +1258,7 @@ const Dashboard = () => {
       try {
         const res = await fetch(`${SUPABASE_URL}/storage/v1/object/product-images/${fileName}`, {
           method: 'POST',
-          headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, 'Content-Type': file.type },
+          headers: { apikey: SUPABASE_KEY, ...(await getAuthHeader()), 'Content-Type': file.type },
           body: file,
         });
         if (res.ok) {
@@ -3315,7 +3315,7 @@ const Dashboard = () => {
                 const ext = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
                 const fileName = `ad-${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
                 const res = await fetch(`${SUPABASE_URL}/storage/v1/object/product-images/${fileName}`, {
-                  method: 'POST', headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, 'Content-Type': file.type }, body: file });
+                  method: 'POST', headers: { apikey: SUPABASE_KEY, ...(await getAuthHeader()), 'Content-Type': file.type }, body: file });
                 return res.ok ? `${SUPABASE_URL}/storage/v1/object/public/product-images/${fileName}` : '';
               }} />
           )}

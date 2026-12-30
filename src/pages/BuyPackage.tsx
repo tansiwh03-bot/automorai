@@ -56,7 +56,7 @@ const BuyPackage = () => {
       const fileName = `payment-${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
       const uploadRes = await fetch(`${SUPABASE_URL}/storage/v1/object/product-images/${fileName}`, {
         method: 'POST',
-        headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, 'Content-Type': screenshotFile.type || 'application/octet-stream' },
+        headers: { apikey: SUPABASE_KEY, ...(await getAuthHeader()), 'Content-Type': screenshotFile.type || 'application/octet-stream' },
         body: screenshotFile,
       });
       if (!uploadRes.ok) {
