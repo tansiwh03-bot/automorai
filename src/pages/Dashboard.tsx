@@ -788,7 +788,8 @@ const Dashboard = () => {
         headers: await getAuthHeader(),
       });
       const data = await res.json();
-      if (data.success && Array.isArray(data.products)) { setProducts(data.products); loadedRef.current.products = { slug, t: Date.now() }; }
+      // older sample products were saved with "&amp;" as text
+      if (data.success && Array.isArray(data.products)) { setProducts(data.products.map((p: any) => ({ ...p, category: String(p.category || '').replace(/&amp;/g, '&') }))); loadedRef.current.products = { slug, t: Date.now() }; }
       else if (!have) setProducts([]);
     } catch { if (!have) setProducts([]); }
     setProductsLoading(false);
@@ -1309,15 +1310,24 @@ const Dashboard = () => {
   };
 
   const handleUpdateOrderStatus = async (orderId: string, status: string) => {
+    // show the new status at once; put the old one back if the server says no
+    const before = orders.find(o => o.id === orderId)?.status;
+    const put = (st: string) => setOrders(prev => prev.map(o => (o.id === orderId ? { ...o, status: st } : o)));
+    put(status);
     try {
-      await fetch(ORDER_STATUS_API, {
+      const res = await fetch(ORDER_STATUS_API, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...(await getAuthHeader()) },
         body: JSON.stringify({ order_id: orderId, status }),
       });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.success === false) throw new Error(data.error || 'status not saved');
       loadOrders();
       if (status === 'cancelled' || status === 'pending') loadProducts();   // cancel gives stock back
-    } catch {}
+    } catch {
+      if (before) put(before);
+      alert('Could not change the order status. Please try again.');
+    }
   };
 
   const handleSaveOrderNote = async (orderId: string, note: string) => {
@@ -1755,9 +1765,9 @@ const Dashboard = () => {
         @media (max-width: 768px) {
           .amr-sidebar {
             position: fixed !important; left: -268px; top: 0; z-index: 210; width: 264px; min-width: 264px;
-            box-shadow: 15px 0 40px rgba(7,26,60,.4); transition: left 0.25s;
+            transition: left 0.25s;
           }
-          .amr-sidebar.open { left: 0 !important; }
+          .amr-sidebar.open { left: 0 !important; box-shadow: 15px 0 40px rgba(7,26,60,.4); }
           .amr-sidebar-overlay.open {
             display: block; position: fixed; inset: 0; background: rgba(7,20,38,.55); z-index: 205;
           }

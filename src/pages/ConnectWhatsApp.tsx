@@ -128,6 +128,7 @@ const ConnectWhatsApp = () => {
           </>
         ) : (
           <>
+            <button type="button" onClick={() => navigate('/dashboard')} style={{ background: 'none', border: 'none', color: '#8b90a3', cursor: 'pointer', padding: 0, marginBottom: '14px', fontSize: '0.9rem' }}>← Back to dashboard</button>
             <h1 style={{ color: '#25D366', marginBottom: '8px' }}>Connect WhatsApp Business</h1>
             <p style={{ color: '#8b90a3', marginBottom: '24px' }}>
               WhatsApp setup needs a short manual step on our side. Share your details below and

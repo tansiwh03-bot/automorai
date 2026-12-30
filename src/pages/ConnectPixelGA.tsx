@@ -124,6 +124,7 @@ const ConnectPixelGA = () => {
           </>
         ) : (
           <>
+            <button type="button" onClick={() => navigate('/dashboard')} style={{ background: 'none', border: 'none', color: '#8b90a3', cursor: 'pointer', padding: 0, marginBottom: '14px', fontSize: '0.9rem' }}>← Back to dashboard</button>
             <h1 style={{ color: '#0099FF', marginBottom: '8px' }}>Facebook Pixel ও Google Analytics Setup</h1>
             <p style={{ color: '#8b90a3', marginBottom: '24px' }}>
               {!showBangla ? (
