@@ -363,7 +363,9 @@ def main():
     # vercel.json uses "routes" (live "/" → home-v12.html). Rebuild the page routes, keep "/" and the SPA fallback.
     # NEVER add cleanUrls, and never mix "rewrites" with "routes" (2026-11-17 outage).
     vp = os.path.join(ROOT, 'vercel.json'); v = json.load(open(vp)); v.pop('cleanUrls', None); v.pop('rewrites', None)
-    v['routes'] = [{'src': '/', 'dest': '/home-v12.html'}] + [{'src': f'/{p["slug"]}', 'dest': f'/{p["slug"]}.html'} for p in PAGES] \
+    # security headers on every response; keep this first
+    v['routes'] = [{'src': '/(.*)', 'headers': {'X-Frame-Options': 'SAMEORIGIN', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'Permissions-Policy': 'geolocation=(), payment=(), usb=()'}, 'continue': True}] \
+                  + [{'src': '/', 'dest': '/home-v12.html'}] + [{'src': f'/{p["slug"]}', 'dest': f'/{p["slug"]}.html'} for p in PAGES] \
                   + [{'src': f'/{t}', 'dest': f'/{t}.html'} for t in TOOLS] \
                   + [{'src': '/blog', 'dest': '/blog.html'}] + [{'src': f'/blog/{b["slug"]}', 'dest': f'/blog/{b["slug"]}.html'} for b in POSTS] \
                   + [{'handle': 'filesystem'}, {'src': '/.*', 'dest': '/index.html'}]
