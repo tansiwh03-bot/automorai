@@ -86,9 +86,9 @@ interface AboutBlock { type: 'about'; enabled: boolean; title: string; body: str
 type CustomBlock = TestimonialBlock | AboutBlock;
 interface WebsiteSettings {
   business_slug: string;
-  slide1_img: string; slide1_tag: string; slide1_title: string; slide1_desc: string;
-  slide2_img: string; slide2_tag: string; slide2_title: string; slide2_desc: string;
-  slide3_img: string; slide3_tag: string; slide3_title: string; slide3_desc: string;
+  slide1_img: string; slide1_tag: string; slide1_title: string; slide1_desc: string; slide1_hide_text?: string;
+  slide2_img: string; slide2_tag: string; slide2_title: string; slide2_desc: string; slide2_hide_text?: string;
+  slide3_img: string; slide3_tag: string; slide3_title: string; slide3_desc: string; slide3_hide_text?: string;
   footer_desc: string;
   logo_img: string;
   nav_menu: NavItem[];
@@ -2588,6 +2588,11 @@ const Dashboard = () => {
                                   style={{ ...inputStyle, padding: '8px' }} />
                                 {settingsUploading === imgField && <p style={{ color: '#718096', fontSize: '0.78rem', margin: '4px 0 0' }}>Uploading...</p>}
                               </FormField>
+                              <label style={{ display: 'flex', gap: '8px', alignItems: 'center', margin: '0 0 10px', color: '#38bdf8', fontSize: '0.84rem', cursor: 'pointer' }}>
+                                <input type="checkbox" checked={websiteSettings[`slide${n}_hide_text` as keyof WebsiteSettings] === 'yes'}
+                                  onChange={e => handleSettingsChange(`slide${n}_hide_text` as keyof WebsiteSettings, e.target.checked ? 'yes' : '')} />
+                                Don't show text on this picture (ছবির ওপর লেখা দেখাবে না)
+                              </label>
                               <FormField label="Tag (short label)">
                                 <input type="text" placeholder="e.g. New Collection" value={String(websiteSettings[tagField] || '')}
                                   onChange={e => handleSettingsChange(tagField, e.target.value)} style={inputStyle} />
