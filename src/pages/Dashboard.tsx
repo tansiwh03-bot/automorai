@@ -27,6 +27,35 @@ const getAuthHeader = async (): Promise<Record<string, string>> => {
   return token ? { Authorization: `Bearer ${token}` } : {};
 };
 
+// Sizes are free text so every kind of shop can use its own (S/M/XL, 30/31/32, 1/2, 6-7 Years …).
+function SizePicker({ quick, value, onChange }: { quick: string[]; value: string[]; onChange: (sizes: string[]) => void }) {
+  const [text, setText] = useState('');
+  const add = () => {
+    const typed = text.replace(/[|×'"`<>\\]/g, ' ').split(/[,،;]+/).map(x => x.trim().slice(0, 20)).filter(Boolean);
+    if (typed.length) onChange(Array.from(new Set([...value, ...typed])));
+    setText('');
+  };
+  const toggle = (s: string) => onChange(value.includes(s) ? value.filter(x => x !== s) : [...value, s]);
+  const all = [...quick, ...value.filter(s => !quick.includes(s))];
+  return (
+    <div>
+      <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '8px' }}>
+        {all.map(s => (
+          <button key={s} type="button" onClick={() => toggle(s)}
+            style={{ padding: '4px 8px', borderRadius: '4px', fontSize: '0.75rem', border: '1px solid #e4eaf3', background: value.includes(s) ? '#2563eb' : '#eef2f8', color: value.includes(s) ? 'white' : '#29405f', cursor: 'pointer' }}>{s}</button>
+        ))}
+      </div>
+      <div style={{ display: 'flex', gap: '6px' }}>
+        <input type="text" value={text} placeholder="Your own sizes, e.g. 30, 31, 32" onChange={e => setText(e.target.value)}
+          onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} onBlur={add}
+          style={{ flex: 1, minWidth: 0, padding: '8px 10px', borderRadius: '6px', border: '1px solid #e4eaf3', fontSize: '0.82rem', background: '#fff', color: '#12284c' }} />
+        <button type="button" onClick={add}
+          style={{ padding: '0 14px', borderRadius: '6px', border: '1px solid #2563eb', background: '#2563eb', color: '#fff', fontSize: '0.8rem', fontWeight: 700, cursor: 'pointer' }}>Add</button>
+      </div>
+    </div>
+  );
+}
+
 const FACEBOOK_APP_ID = '1458889719428985';
 const REDIRECT_URI = 'https://automorai.com/dashboard';
 const WEBHOOK_URL = 'https://n8n2.kingpurefood.com/webhook/automorai/new-customer';
@@ -2846,13 +2875,9 @@ const Dashboard = () => {
                 </FormField>
 
                 {/* Sizes & Colors */}
-                <FormField label="Sizes">
-                  <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '6px' }}>
-                    {commonSizes.map(s => (
-                      <button key={s} onClick={() => setProductForm(p => ({ ...p, sizes: p.sizes.includes(s) ? p.sizes.filter(x => x !== s) : [...p.sizes, s] }))}
-                        style={{ padding: '4px 8px', borderRadius: '4px', fontSize: '0.75rem', border: '1px solid #e4eaf3', background: productForm.sizes.includes(s) ? '#2563eb' : '#eef2f8', color: productForm.sizes.includes(s) ? 'white' : '#29405f', cursor: 'pointer' }}>{s}</button>
-                    ))}
-                  </div>
+                <FormField label="Sizes (optional)">
+                  <SizePicker quick={commonSizes} value={productForm.sizes}
+                    onChange={sizes => setProductForm(p => ({ ...p, sizes }))} />
                 </FormField>
 
                 <FormField label="Colors (optional)">
