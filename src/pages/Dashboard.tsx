@@ -91,6 +91,7 @@ interface WebsiteSettings {
   slide3_img: string; slide3_tag: string; slide3_title: string; slide3_desc: string; slide3_hide_text?: string;
   footer_desc: string;
   logo_img: string;
+  favicon_img?: string;
   nav_menu: NavItem[];
   custom_blocks: CustomBlock[];
   bkash_number: string;
@@ -2568,6 +2569,16 @@ const Dashboard = () => {
                               style={{ ...inputStyle, padding: '8px' }} />
                             {settingsUploading === 'logo_img' && <p style={{ color: '#718096', fontSize: '0.78rem', margin: '4px 0 0' }}>Uploading...</p>}
                             <p style={{ color: '#718096', fontSize: '0.75rem', margin: '6px 0 0' }}>If no logo is set, the business name (text) will be shown instead.</p>
+                          </FormField>
+                          <FormField label="Favicon (small icon on the browser tab)">
+                            {websiteSettings.favicon_img && (
+                              <img src={websiteSettings.favicon_img} alt="" style={{ width: '40px', height: '40px', objectFit: 'contain', marginBottom: '8px', background: '#f0f4fb', borderRadius: '6px' }} />
+                            )}
+                            <input type="file" accept="image/png,image/jpeg,image/webp"
+                              onChange={e => handleSettingsImageUpload('favicon_img', e.target.files?.[0] || null)}
+                              style={{ ...inputStyle, padding: '8px' }} />
+                            {settingsUploading === 'favicon_img' && <p style={{ color: '#718096', fontSize: '0.78rem', margin: '4px 0 0' }}>Uploading...</p>}
+                            <p style={{ color: '#718096', fontSize: '0.75rem', margin: '6px 0 0' }}>Use a square picture. Press Save after uploading.</p>
                           </FormField>
                         </div>
 
