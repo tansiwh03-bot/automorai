@@ -28,6 +28,7 @@ const getAuthHeader = async (): Promise<Record<string, string>> => {
 };
 
 // Sizes are free text so every kind of shop can use its own (S/M/XL, 30/31/32, 1/2, 6-7 Years …).
+const PANT_SIZES = ['28', '29', '30', '31', '32', '33', '34', '36', '38', '40', '42'];
 function SizePicker({ quick, value, onChange }: { quick: string[]; value: string[]; onChange: (sizes: string[]) => void }) {
   const [text, setText] = useState('');
   const add = () => {
@@ -36,21 +37,77 @@ function SizePicker({ quick, value, onChange }: { quick: string[]; value: string
     setText('');
   };
   const toggle = (s: string) => onChange(value.includes(s) ? value.filter(x => x !== s) : [...value, s]);
-  const all = [...quick, ...value.filter(s => !quick.includes(s))];
+  const others = value.filter(x => !quick.includes(x) && !PANT_SIZES.includes(x));
+  const groups: [string, string[]][] = [['Letter sizes', quick], ['Pant / waist sizes', PANT_SIZES], ['Your sizes', others]];
   return (
     <div>
-      <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '8px' }}>
-        {all.map(s => (
-          <button key={s} type="button" onClick={() => toggle(s)}
-            style={{ padding: '4px 8px', borderRadius: '4px', fontSize: '0.75rem', border: '1px solid #e4eaf3', background: value.includes(s) ? '#2563eb' : '#eef2f8', color: value.includes(s) ? 'white' : '#29405f', cursor: 'pointer' }}>{s}</button>
-        ))}
-      </div>
+      {groups.filter(([, list]) => list.length > 0).map(([label, list]) => (
+        <div key={label} style={{ marginBottom: '8px' }}>
+          <div style={{ fontSize: '0.72rem', color: '#718096', marginBottom: '4px' }}>{label}</div>
+          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+            {list.map(x => (
+              <button key={x} type="button" onClick={() => toggle(x)}
+                style={{ minWidth: '38px', padding: '6px 9px', borderRadius: '6px', fontSize: '0.78rem', border: '1px solid #e4eaf3', background: value.includes(x) ? '#2563eb' : '#eef2f8', color: value.includes(x) ? 'white' : '#29405f', cursor: 'pointer' }}>{x}</button>
+            ))}
+          </div>
+        </div>
+      ))}
       <div style={{ display: 'flex', gap: '6px' }}>
-        <input type="text" value={text} placeholder="Your own sizes, e.g. 30, 31, 32" onChange={e => setText(e.target.value)}
+        <input type="text" value={text} placeholder="Another size, e.g. 1, 2 or 6-7 Years" onChange={e => setText(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} onBlur={add}
           style={{ flex: 1, minWidth: 0, padding: '8px 10px', borderRadius: '6px', border: '1px solid #e4eaf3', fontSize: '0.82rem', background: '#fff', color: '#12284c' }} />
         <button type="button" onClick={add}
           style={{ padding: '0 14px', borderRadius: '6px', border: '1px solid #2563eb', background: '#2563eb', color: '#fff', fontSize: '0.8rem', fontWeight: 700, cursor: 'pointer' }}>Add</button>
+      </div>
+    </div>
+  );
+}
+
+// Colours: tap a swatch, or pick any shade and give it a name. The shop shows the name.
+const SWATCHES: [string, string][] = [
+  ['Black', '#111111'], ['White', '#ffffff'], ['Grey', '#8a8f98'], ['Ash', '#b9bec6'], ['Navy', '#1e3a5f'], ['Dark Blue', '#23477a'],
+  ['Blue', '#2563eb'], ['Light Blue', '#8db8e2'], ['Sky Blue', '#7ec8f2'], ['Green', '#2e9e57'], ['Olive', '#6b6e2f'], ['Red', '#d62f2f'],
+  ['Maroon', '#7a1f2b'], ['Pink', '#ec6fa4'], ['Purple', '#7c4bc0'], ['Yellow', '#f4cf2f'], ['Orange', '#f08a24'], ['Brown', '#7b4b2a'],
+  ['Khaki', '#b8a46f'], ['Cream', '#f1e6c8'],
+];
+const nearestColorName = (hex: string) => {
+  const rgb = (h: string) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const [r, g, b] = rgb(hex);
+  const dist = (h: string) => { const [x, y, z] = rgb(h); return 2 * (r - x) ** 2 + 4 * (g - y) ** 2 + 3 * (b - z) ** 2; };
+  return SWATCHES.reduce((best, c) => (dist(c[1]) < dist(best[1]) ? c : best))[0];
+};
+const dot = (hex: string, size = 14) => (
+  <span style={{ display: 'inline-block', width: size, height: size, borderRadius: '50%', background: hex, border: '1px solid #c3ccda', flexShrink: 0 }} />
+);
+function ColorPicker({ value, onChange }: { value: string[]; onChange: (colors: string[]) => void }) {
+  const [name, setName] = useState('');
+  const [shade, setShade] = useState('#23477a');
+  const has = (c: string) => value.some(v => v.toLowerCase() === c.toLowerCase());
+  const add = () => {
+    const typed = name.replace(/[|×'"`<>\\]/g, ' ').split(/[,،;]+/).map(x => x.trim().slice(0, 30)).filter(x => x && !has(x));
+    if (typed.length) onChange([...value, ...Array.from(new Set(typed))]);
+    setName('');
+  };
+  const toggle = (c: string) => onChange(has(c) ? value.filter(v => v.toLowerCase() !== c.toLowerCase()) : [...value, c]);
+  const all: [string, string | undefined][] = [...SWATCHES, ...value.filter(v => !SWATCHES.some(c => c[0].toLowerCase() === v.toLowerCase())).map(v => [v, undefined] as [string, undefined])];
+  return (
+    <div>
+      <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '8px' }}>
+        {all.map(([c, hex]) => (
+          <button key={c} type="button" onClick={() => toggle(c)}
+            style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '5px 9px', borderRadius: '16px', fontSize: '0.75rem', border: has(c) ? '2px solid #2563eb' : '2px solid #e4eaf3', background: has(c) ? '#dbeafe' : '#fff', color: '#12284c', fontWeight: has(c) ? 700 : 500, cursor: 'pointer' }}>
+            {hex && dot(hex)}{c}{has(c) ? ' ✓' : ''}
+          </button>
+        ))}
+      </div>
+      <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+        <input type="color" value={shade} title="Pick a shade" onChange={e => { setShade(e.target.value); setName(nearestColorName(e.target.value)); }}
+          style={{ width: '42px', height: '36px', padding: 0, border: '1px solid #e4eaf3', borderRadius: '6px', cursor: 'pointer', flexShrink: 0 }} />
+        <input type="text" value={name} placeholder="Another colour name, e.g. Ice Blue" onChange={e => setName(e.target.value)}
+          onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); add(); } }}
+          style={{ flex: 1, minWidth: 0, padding: '8px 10px', borderRadius: '6px', border: '1px solid #e4eaf3', fontSize: '0.82rem', background: '#fff', color: '#12284c' }} />
+        <button type="button" onClick={add}
+          style={{ padding: '0 14px', height: '36px', borderRadius: '6px', border: '1px solid #2563eb', background: '#2563eb', color: '#fff', fontSize: '0.8rem', fontWeight: 700, cursor: 'pointer' }}>Add</button>
       </div>
     </div>
   );
@@ -550,7 +607,6 @@ const Dashboard = () => {
   const [productError,    setProductError]    = useState('');
   const [sizeInput,       setSizeInput]       = useState('');
   const [vsOn,            setVsOn]            = useState(false);
-  const [colorInput,      setColorInput]      = useState('');
   const [imageInput,      setImageInput]      = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [imageUploading, setImageUploading] = useState(false);
@@ -962,7 +1018,7 @@ const Dashboard = () => {
         setShowAddProduct(false);
         setEditingProductId(null);
         setProductForm({ business_slug: currentSiteId, title: '', description: '', category: '', price: 0, original_price: 0, images: [], sizes: [], colors: [], stock: 10 });
-        setSizeInput(''); setColorInput(''); setImageInput('');
+        setSizeInput(''); setImageInput('');
         loadProducts();
       } else { setProductError('Could not save. Please try again.'); }
     } catch { setProductError('Connection error।'); }
@@ -1728,7 +1784,6 @@ const Dashboard = () => {
   ];
 
   const commonSizes = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'Free Size'];
-  const commonColors = ['Black', 'White', 'Red', 'Blue', 'Green', 'Yellow', 'Pink', 'Gray', 'Navy', 'Brown'];
 
   const navTabs = [
     { key: 'home' as const, label: 'Overview', Icon: LayoutDashboard, group: 'Main menu' },
@@ -2881,21 +2936,7 @@ const Dashboard = () => {
                 </FormField>
 
                 <FormField label="Colors (optional)">
-                  <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '6px' }}>
-                    {productForm.colors.map(c => (
-                      <span key={c} style={{ padding: '4px 8px', borderRadius: '4px', fontSize: '0.75rem', background: '#2563eb', color: 'white', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        {c}
-                        <span onClick={() => setProductForm(p => ({ ...p, colors: p.colors.filter(x => x !== c) }))} style={{ cursor: 'pointer', fontWeight: 700 }}>×</span>
-                      </span>
-                    ))}
-                  </div>
-                  <div style={{ display: 'flex', gap: '8px' }}>
-                    <input type="text" value={colorInput} onChange={e => setColorInput(e.target.value)}
-                      onKeyDown={e => { if (e.key === 'Enter' && colorInput.trim()) { setProductForm(p => ({ ...p, colors: [...p.colors, colorInput.trim()] })); setColorInput(''); } }}
-                      placeholder="e.g. Red, Blue, Black" style={inputStyle} />
-                    <button onClick={() => { if (colorInput.trim()) { setProductForm(p => ({ ...p, colors: [...p.colors, colorInput.trim()] })); setColorInput(''); } }}
-                      style={{ padding: '0 14px', background: '#2563eb', color: 'white', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: 600 }}>Add</button>
-                  </div>
+                  <ColorPicker value={productForm.colors} onChange={colors => setProductForm(p => ({ ...p, colors }))} />
                 </FormField>
 
                 <FormField label="Buying price ৳ (only you see this — used for profit)">
