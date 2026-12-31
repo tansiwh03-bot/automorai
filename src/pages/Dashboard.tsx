@@ -127,6 +127,7 @@ const ORDER_STATUS_API = 'https://n8n2.kingpurefood.com/webhook/automorai/websit
 const ORDER_NOTE_API = 'https://n8n2.kingpurefood.com/webhook/automorai/website-orders/update-note';
 const NEW_ORDER_API = 'https://n8n2.kingpurefood.com/webhook/automorai/new-order';
 const PRODUCTS_API = 'https://n8n2.kingpurefood.com/webhook/automorai/website-products';
+const AI_PRODUCT_TEXT_API = 'https://n8n2.kingpurefood.com/webhook/automorai/ai/product-text';
 const SETTINGS_API = 'https://n8n2.kingpurefood.com/webhook/automorai/website-settings';
 const PIXEL_API = 'https://n8n2.kingpurefood.com/webhook/automorai/pixel';
 const FB_SETTINGS_API = 'https://n8n2.kingpurefood.com/webhook/automorai/fb-settings';
@@ -599,6 +600,8 @@ const Dashboard = () => {
   const LOW_STOCK = 5;
   const [showAddProduct,  setShowAddProduct]  = useState(false);
   const [editingProductId, setEditingProductId] = useState<string | null>(null);
+  const [aiWriting, setAiWriting] = useState(false);
+  const [aiError, setAiError] = useState({ img: '', msg: '' });
   const [productForm,     setProductForm]     = useState<Omit<Product, 'product_id' | 'is_active'>>({
     business_slug: currentSiteId, title: '', description: '', category: '', price: 0, original_price: 0,
     images: [], sizes: [], colors: [], stock: 10,
@@ -1356,6 +1359,37 @@ const Dashboard = () => {
       setProductForm(p => ({ ...p, images: [...p.images, ...uploaded] }));
     }
     setImageUploading(false);
+  };
+
+  // Title + description from the first product photo. The photo is shrunk in the browser before sending.
+  const handleAiWrite = async () => {
+    const img = productForm.images[0];
+    if (!img || aiWriting) return;
+    if ((productForm.title.trim() || (productForm.description || '').trim()) && !confirm('Replace the title and description with AI text?')) return;
+    setAiWriting(true); setAiError({ img: '', msg: '' });
+    try {
+      let dataUrl = '';
+      try {
+        const bitmap = await createImageBitmap(await (await fetch(img)).blob());
+        const scale = Math.min(1, 768 / Math.max(bitmap.width, bitmap.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(bitmap.width * scale); canvas.height = Math.round(bitmap.height * scale);
+        const ctx = canvas.getContext('2d')!;
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+      } catch { throw new Error('Could not read this photo. Please upload it with the + button.'); }
+      const res = await fetch(AI_PRODUCT_TEXT_API, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', ...(await getAuthHeader()) },
+        body: JSON.stringify({ business_slug: currentSiteId, image: dataUrl, categories: Array.from(new Set(products.map(p => p.category).filter(Boolean))) }),
+      });
+      const data = await res.json();
+      if (!data.success) throw new Error(data.error || 'AI could not write it. Please try again.');
+      setProductForm(p => p.images[0] === img ? { ...p, title: data.title, description: data.description, category: p.category || data.category } : p);
+    } catch (e) {
+      setAiError({ img, msg: e instanceof Error && e.message !== 'Failed to fetch' ? e.message : 'Connection error. Please try again.' });
+    }
+    setAiWriting(false);
   };
 
   const handleDeleteProduct = async (productId: string) => {
@@ -2926,6 +2960,13 @@ const Dashboard = () => {
                   <div style={{ display: 'flex', gap: '6px' }}>
                     <input type="text" value={imageInput} onChange={e => setImageInput(e.target.value)} placeholder="Or enter image URL" style={inputStyle} />
                     <button onClick={() => { if(imageInput){ setProductForm(p => ({ ...p, images: [...p.images, imageInput] })); setImageInput(''); } }} style={{ padding: '0 14px', background: '#2563eb', color: 'white', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: 600 }}>Add</button>
+                  </div>
+                  <button type="button" onClick={handleAiWrite} disabled={aiWriting || imageUploading || productForm.images.length === 0}
+                    style={{ ...btnStyle('#7c3aed', 'white'), width: '100%', margin: '10px 0 0', opacity: productForm.images.length === 0 ? 0.5 : 1 }}>
+                    {aiWriting ? 'Writing…' : '✨ Automorai AI দিয়ে লিখুন'}
+                  </button>
+                  <div style={{ fontSize: '0.75rem', color: aiError.msg && aiError.img === productForm.images[0] ? '#dc2626' : '#8794a8', marginTop: '6px' }}>
+                    {aiError.msg && aiError.img === productForm.images[0] ? aiError.msg : 'Add a photo, then AI writes the title and description. Please check it before saving.'}
                   </div>
                 </FormField>
 
